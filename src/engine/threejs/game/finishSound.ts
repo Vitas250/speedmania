@@ -7,7 +7,7 @@ export function createFinishSound(context: AudioContext, output: AudioNode) {
   let disposed = false;
   const loading = new AbortController();
   // Predecode once; the finish never waits for a download or starts late after a retry.
-  void fetch("https://wixmp-41f3dba9821647c997b48b7b.wixmp.com/gameix/a/da505f39-8745-4844-894b-592675b172b6/766dbfdbea84999921d42383e4ed054734e4d18d28f213c85e23c80b6285dcc9.wav", { signal: loading.signal })
+  void fetch(`${import.meta.env.BASE_URL}audio/finish-crowd-cheer.wav`, { signal: loading.signal })
     .then((response) => {
       if (!response.ok) throw new Error(`Crowd audio: ${response.status}`);
       return response.arrayBuffer();

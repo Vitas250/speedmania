@@ -1,4 +1,29 @@
-# Base44 Project
+# SPEEDMANIA
+
+A 3D arcade racing game (React, Three.js, Vite), first built on Gameix on top of Base44.
+
+## Quick start: offline mode (no backend)
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. With no Base44 app configured, the game plays in **offline mode**:
+
+- no sign-in;
+- times, medals and your own ghosts are saved in the browser on this device;
+- leaderboards, live races and the Rounds and Time Attack servers are switched off.
+
+Set `VITE_OFFLINE=true` to force offline mode even when a backend is configured.
+
+Music and sounds ship with the game in `public/audio/`.
+
+## Online mode (Base44 backend)
+
+Accounts, leaderboards, ghosts and multiplayer run on a Base44 backend (`base44/`: entities, functions and actors). The original backend was the Gameix-owned Base44 app, so the instructions below apply only once the game is linked to a Base44 app you own.
+
+---
 
 Use this repository to run and edit the app locally, then publish changes back through Base44.
 

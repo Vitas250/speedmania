@@ -8,27 +8,28 @@ import { createFinishSound } from "./finishSound.ts";
 import type { Medal } from "./storage.ts";
 
 // Library effects: Kenney "Interface Sounds", "Impact Sounds" and "Music Jingles" (CC0). Music: generated for this game.
-const BASE = "https://wixmp-41f3dba9821647c997b48b7b.wixmp.com/gameix/a/da505f39-8745-4844-894b-592675b172b6/";
+// Every clip ships with the game in public/audio, so nothing depends on an outside host.
+const BASE = `${import.meta.env.BASE_URL}audio/`;
 const CLIPS = {
-  click: `${BASE}kenney-interface-sounds-55710b3194d8a3c2.wav`,
-  checkpoint: `${BASE}kenney-interface-sounds-a96571ffe4b19a73.wav`,
+  click: `${BASE}ui-click.wav`,
+  checkpoint: `${BASE}ui-checkpoint.wav`,
 };
 /** The thump's loudest, at full strength: two steps of 20% over the landing it was first made for, still well under clipping. */
 const THUMP_GAIN = 0.4 * 1.2 * 1.2;
 /** A server's countdown hits are put back on its clock once they drift this many seconds off it. */
 const FOLLOW_SLACK = 0.02;
 // The generated menu theme, cleaned up: rumble cut, bass centred and tightened, fizz tamed, glued and limited to -1 dB, soft edges, same loudness.
-const MENU_MUSIC = "https://base44.app/api/apps/6af62d7a50678113ce60f1f6/files/mp/public/6af62d7a50678113ce60f1f6/21e3705d5_speedmania-menu-dawn-stadium-polished-v3.wav";
+const MENU_MUSIC = `${BASE}music-menu.wav`;
 // Keep the original cues intact so the driving-music audition is easy to undo.
 const RACE_TRACKS = {
   sunlitBounce: {
-    url: `${BASE}75809fdb2530e4782f1da8eca4f17120e58cb381155b65f7964d4e37c6a41fcb.wav`,
+    url: `${BASE}music-race-sunlit-bounce.wav`,
     intro: 0.02,
     beat: 16.02,
     end: 112.02,
   },
   risingLine: {
-    url: "https://media.base44.com/files/public/6af62d7a50678113ce60f1f6/c689e8411_rising-line-test-129bpm-fsharp-minor-90s.wav",
+    url: `${BASE}music-race-rising-line.wav`,
     intro: 0,
     // 129 BPM: start at the first full-groove downbeat, on bar 3.
     // Repeat 40 complete bars, ending on the matching chord before the file's fade.
@@ -36,7 +37,7 @@ const RACE_TRACKS = {
     end: (60 / 129) * 4 * 42,
   },
   perforatedLandscape: {
-    url: `${BASE}uploaded-8d5a7cd0-d244-4ddf-9782-cda99ab51428.mp3`,
+    url: `${BASE}music-race-perforated-landscape.mp3`,
     intro: 0,
     // 127 BPM: the drum groove's first kick, after the pad intro.
     // Repeat 100 complete bars, up to the closing hit before the fade.

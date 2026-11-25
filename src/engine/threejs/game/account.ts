@@ -42,9 +42,12 @@ function authProblem(error: unknown): AuthProblem {
   return { message, unverified: online.status(error) === 400 && /verif/i.test(message) };
 }
 
+/** With no backend the player drives straight away, as when the service cannot be reached. */
+const OFFLINE_ACCOUNT: Account = { state: "offline", username: null };
+
 export function onlineFacts(): OnlineFacts {
   return {
-    account: online.signedIn() ? { state: "checking", username: null } : SIGNED_OUT,
+    account: online.offline ? OFFLINE_ACCOUNT : online.signedIn() ? { state: "checking", username: null } : SIGNED_OUT,
     ranks: {},
     board: null,
     boardState: "loading",
@@ -119,7 +122,7 @@ export function createAccount(hud: Store, save: Save, onTimes: () => void) {
 
   /** Posts this device's best times and reads back the username, the account's times and their ranks; one request at a time. */
   async function sync() {
-    if (account().state === "signedOut") return;
+    if (online.offline || account().state === "signedOut") return;
     if (running) {
       again = true;
       return;
@@ -167,6 +170,10 @@ export function createAccount(hud: Store, save: Save, onTimes: () => void) {
   /** Loads a track's leaderboard and who is racing on it; a newer request replaces an older one still on its way. A quiet load keeps what is shown until it answers. */
   async function loadBoard(track: number, quiet = false) {
     const request = ++boardRequest;
+    if (online.offline) {
+      hud.update({ board: null, boardState: "failed", busy: [] });
+      return;
+    }
     if (!quiet) hud.update({ board: null, boardState: "loading" });
     try {
       // The tracks with racers on them outlast the table, which empties while the next track's loads.
@@ -182,6 +189,7 @@ export function createAccount(hud: Store, save: Save, onTimes: () => void) {
   /** The best posted times on a track of the players in its race, by username; null when they could not be read or a newer request has replaced this one. */
   async function racerTimes(track: number, players: string[]) {
     const request = ++timesRequest;
+    if (online.offline) return null;
     try {
       const { times, top = [], me } = await online.racerTimes(track, players);
       if (!live || request !== timesRequest) return null;

@@ -1,4 +1,8 @@
 import { base44 } from "../../../api/base44Client.js";
+import { OFFLINE } from "../../../lib/backend.js";
+
+/** No backend: the game plays offline and makes no online calls. */
+export const offline = OFFLINE;
 
 /** A finished run as the leaderboard takes it: checkpoint times, then the finish time. */
 export interface Run {

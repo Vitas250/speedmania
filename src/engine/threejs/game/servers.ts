@@ -1,4 +1,5 @@
 import { base44 } from "../../../api/base44Client.js";
+import { OFFLINE } from "../../../lib/backend.js";
 import { SERVERS, type ServerId, type ServerStatus } from "./matchTypes.ts";
 
 /** While the main menu or the Multiplayer screen is up, the servers' tracks and players are read this often. */
@@ -16,7 +17,8 @@ export function createServerList(hud: Store) {
     /** Reads both servers when the last read is old enough; `now` reads them at once. */
     poll(now = false) {
       const time = performance.now();
-      if (busy || (!now && time - at < POLL_MS)) return;
+      // With no backend there are no servers to read.
+      if (OFFLINE || busy || (!now && time - at < POLL_MS)) return;
       at = time;
       busy = true;
       void Promise.all(SERVERS.map((id) => base44.actors.MatchServer(id).status().catch(() => null)))
