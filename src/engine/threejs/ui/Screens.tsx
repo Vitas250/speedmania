@@ -14,6 +14,7 @@ import TrackOnline from "./TrackOnline.tsx";
 import CampaignOnline from "./CampaignOnline.tsx";
 import useSlantLine from "./useSlantLine.ts";
 import type { HudFacts } from "../game/sim.ts";
+import { offline } from "../game/online.ts";
 import { RACE_ONLINE_SWITCH, formatDelta, formatTime, medalFor, medalTimes, type CameraMode, type Quality } from "../game/storage.ts";
 import { CAMPAIGN_SIZE, TIER_SIZE, TRACKS, isUnlocked, trackDef } from "../game/tracks.ts";
 
@@ -97,6 +98,8 @@ export function TrackSelect(props: ScreenProps) {
   const earned = medalFor(facts.best, facts.champion);
   const rank = earned ? MEDALS.indexOf(earned) : MEDALS.length;
   const back = () => actions.go("menu");
+  // Offline there are no leaderboards or online players: the medals show, and the online panels stay hidden.
+  const boards = facts.boards && !offline;
   return (
     <Panel className="sm-screen sm-campaign" onBack={back}>
       <h2 className="sm-heading">Campaign</h2>
@@ -105,15 +108,15 @@ export function TrackSelect(props: ScreenProps) {
         <CampaignGrid
           {...props}
           badge={(track) =>
-            facts.boards ? <Rank rank={facts.ranks[track]} /> : <Coin medal={medalFor(facts.bests[track], trackDef(track).champion)} />
+            boards ? <Rank rank={facts.ranks[track]} /> : <Coin medal={medalFor(facts.bests[track], trackDef(track).champion)} />
           }
         />
-        {RACE_ONLINE_SWITCH && <CampaignOnline {...props} />}
+        {RACE_ONLINE_SWITCH && !offline && <CampaignOnline {...props} />}
         {/* Racing alone and unseen, the player sees nobody online either. */}
-        {facts.settings.campaignOnline && <TrackOnline facts={facts} />}
+        {facts.settings.campaignOnline && !offline && <TrackOnline facts={facts} />}
         <div className="sm-card">
           <TrackPreview facts={facts} />
-          {facts.boards ? (
+          {boards ? (
             <Board {...props} />
           ) : (
             <>
@@ -145,9 +148,11 @@ export function TrackSelect(props: ScreenProps) {
         </div>
       </div>
       <div className="sm-slant sm-back">
-        <MenuButton ghost onClick={() => actions.showBoards(!facts.boards)}>
-          {facts.boards ? "Show medals" : "Show records"}
-        </MenuButton>
+        {!offline && (
+          <MenuButton ghost onClick={() => actions.showBoards(!facts.boards)}>
+            {facts.boards ? "Show medals" : "Show records"}
+          </MenuButton>
+        )}
         <MenuButton onClick={back}>Back</MenuButton>
       </div>
       <Hints back />

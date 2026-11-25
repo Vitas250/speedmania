@@ -4,6 +4,7 @@ import PlayFlag from "./PlayFlag.tsx";
 import { Hints, MenuButton, Panel, type ScreenProps } from "./parts.tsx";
 import { SERVERS, SERVER_MAX, SERVER_NAMES, type ServerId } from "../game/matchTypes.ts";
 import type { HudFacts } from "../game/sim.ts";
+import { offline } from "../game/online.ts";
 import { trackDef } from "../game/tracks.ts";
 
 /** Each description line starts on a line of its own. */
@@ -60,10 +61,13 @@ function ServerCard({ id, facts, actions, first }: ScreenProps & { id: ServerId;
             </span>
           ))}
         </p>
-        <b className="sm-badge sm-live">
-          <i />
-          Live
-        </b>
+        {/* Offline there are no servers, so nothing is live. */}
+        {!offline && (
+          <b className="sm-badge sm-live">
+            <i />
+            Live
+          </b>
+        )}
       </div>
       <ul>
         {about.rules.map((rule) => (
@@ -86,7 +90,7 @@ function ServerCard({ id, facts, actions, first }: ScreenProps & { id: ServerId;
           <strong>{`${status ? status.players : "-"} / ${status?.max ?? SERVER_MAX}`}</strong>
         </span>
         <MenuButton first={first} onClick={open ? () => actions.joinServer(id) : undefined} art={<PlayFlag />}>
-          {full ? "Full" : joining ? "Joining" : "Join"}
+          {offline ? "Offline" : full ? "Full" : joining ? "Joining" : "Join"}
         </MenuButton>
       </div>
     </article>

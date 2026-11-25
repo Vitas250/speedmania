@@ -18,6 +18,7 @@ import { SERVER_NAMES } from "./game/matchTypes.ts";
 import Records from "./ui/Records.tsx";
 import { RaceChat, RaceNotices } from "./ui/RaceOnline.tsx";
 import type { GameActions, HudFacts, Live } from "./game/sim.ts";
+import { offline } from "./game/online.ts";
 import { formatDelta, formatTime } from "./game/storage.ts";
 import { ConnectingOverlay, UsernameOverlay } from "./ui/Account.tsx";
 import SignInGate from "./ui/SignIn.tsx";
@@ -124,15 +125,15 @@ function RaceHud({ facts, actions, live }: { facts: HudFacts; actions: GameActio
         <button className="sm-icon" onClick={actions.retry}>
           {restart}
         </button>
-        {/* On a server the ranking is always up, so the toggle is the campaign's alone. */}
-        {!match && (
+        {/* On a server the ranking is always up, so the toggle is the campaign's alone. Offline there are no records. */}
+        {!match && !offline && (
           <button className="sm-icon" data-live aria-pressed={facts.records} onClick={actions.toggleRecords}>
             Records
           </button>
         )}
       </div>
       <RaceNotices facts={facts} />
-      {match ? <MatchTable match={match} /> : facts.records && <Records facts={facts} actions={actions} />}
+      {match ? <MatchTable match={match} /> : facts.records && !offline && <Records facts={facts} actions={actions} />}
       {match && <MatchBox match={match} />}
       {match && <MatchPopup match={match} />}
       {match?.mode === "timeattack" && <MatchRestart at={facts.restartAt} />}
