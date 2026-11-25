@@ -1,0 +1,67 @@
+/* Campaign screen: who is racing online on the selected track, in a small window under the table. */
+
+/* It hangs under the table's last two columns, a tile gap below, its right edge on the table's own leaning line. */
+.sm-card.sm-racing {
+  --row: min(32px, 4.5vh);
+  top: calc(var(--table) + var(--gap));
+  right: calc(40% + 0.2126 * var(--gap));
+  width: max(18em, calc(var(--pad) + var(--gap) + 0.4 * (60% - 2 * var(--pad) - 4 * var(--gap))));
+  height: auto;
+}
+/* A title strip, as on the pause card. */
+.sm-racing .sm-card-preview {
+  flex: none;
+  height: auto;
+  min-height: 0;
+  background: none;
+}
+.sm-racing h3 > span {
+  white-space: nowrap;
+}
+/* Four players show at once; the rest scroll inside. */
+.sm-racing-list {
+  height: calc(4 * var(--row));
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--emerald) transparent;
+}
+.sm-racing .sm-card-row {
+  height: var(--row);
+}
+/* A green light before each username. */
+.sm-racing-list i {
+  flex: none;
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: var(--emerald-hi);
+  box-shadow: 0 0 0.5em rgb(53 240 168 / 85%);
+}
+/* The table: a track anyone is racing on carries the same green light off its number's top right corner, in both views. */
+.sm-tile-no {
+  position: relative;
+  line-height: 1;
+}
+/* It stands above the line the rank or medal is written on. A dark rim keeps it clear on the pale tiles and melts into the selected one, where it glows as in the list. */
+.sm-busy {
+  position: absolute;
+  top: -0.16em;
+  left: 100%;
+  width: max(0.3em, 7px);
+  height: max(0.3em, 7px);
+  margin-left: 0.2em;
+  border-radius: 50%;
+  background: var(--emerald-hi);
+  box-shadow: 0 0 0 0.08em #06331f, 0 0 0.5em 0.1em rgb(53 240 168 / 85%);
+}
+/* Narrow screens: the window follows the track's card in the scrolling column, as wide as it. */
+@media (max-width: 760px) {
+  .sm-card.sm-racing {
+    order: 1;
+    width: auto;
+  }
+  /* The small tiles leave no room beside the number: the light rises clear of the medal. */
+  .sm-busy {
+    top: -0.7em;
+  }
+}

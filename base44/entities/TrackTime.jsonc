@@ -1,0 +1,74 @@
+{
+  "name": "TrackTime",
+  "type": "object",
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "description": "The signed-in user who drove this time"
+    },
+    "username": {
+      "type": "string",
+      "description": "The player's username, shown on the leaderboard"
+    },
+    "track": {
+      "type": "integer",
+      "description": "Campaign track number, 1 to 15"
+    },
+    "time": {
+      "type": "integer",
+      "description": "The player's best finish time on this track, in milliseconds"
+    },
+    "splits": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "description": "Time at each checkpoint and at the finish, in milliseconds"
+    },
+    "ghost": {
+      "type": "string",
+      "description": "Private file holding the replay of the run, for the player's ghost"
+    },
+    "ghost_time": {
+      "type": "integer",
+      "description": "Finish time of the run the ghost file shows, in milliseconds; the ghost counts only while it equals `time`"
+    },
+    "paint": {
+      "type": "string",
+      "description": "The car's paint colour on the ghost's run, as #rrggbb; the default car colour when not set"
+    },
+    "accent": {
+      "type": "string",
+      "description": "The car's accent colour on the ghost's run, as #rrggbb; the default accent when not set"
+    }
+  },
+  "required": [
+    "user_id",
+    "username",
+    "track",
+    "time",
+    "splits"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Player",
+  "type": "object",
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "description": "The signed-in user who owns this username"
+    },
+    "username": {
+      "type": "string",
+      "description": "The username as the player typed it"
+    },
+    "username_key": {
+      "type": "string",
+      "description": "The username in lower case; no two players share one"
+    },
+    "country": {
+      "type": "string",
+      "description": "The player's country as a two-letter code, such as US or IL; its flag shows by their name on the leaderboards"
+    },
+    "paint": {
+      "type": "string",
+      "description": "The car's paint colour the player picked on the Style screen, as #rrggbb; their ghosts and watched runs show it"
+    },
+    "accent": {
+      "type": "string",
+      "description": "The car's accent colour the player picked on the Style screen, as #rrggbb"
+    }
+  },
+  "required": [
+    "user_id",
+    "username",
+    "username_key"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

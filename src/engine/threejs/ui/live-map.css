@@ -1,0 +1,24 @@
+/* Race HUD: the live map, the top of the pace panel (speed.css). */
+
+/* As wide as the panel, four to three, and leaning with it, under the track's own sky as on its campaign card (speed.css). */
+.sm-map {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  margin: 0 -0.8em;
+  overflow: hidden;
+}
+/* The picture stays upright inside the leaning frame, and is wider than the frame so that it fills the corners. */
+.sm-map canvas {
+  position: absolute;
+  top: 0;
+  left: -11%;
+  width: 122%;
+  height: 100%;
+  transform: skewX(calc(var(--slant) * -1));
+}
+/* A low screen has no room for it above the pace table, and on a narrow one it would cover the car. */
+@media (max-height: 520px), (max-width: 640px) {
+  .sm-map {
+    display: none;
+  }
+}

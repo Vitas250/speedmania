@@ -1,0 +1,246 @@
+/* The track's online race in the race HUD: who joined or left, and the chat. */
+
+/* Top left, under the buttons. */
+.sm-notices {
+  position: absolute;
+  top: 3.6em;
+  left: 0.8em;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4em;
+}
+.sm-notices p {
+  margin: 0;
+  padding: 0.4em 1.1em;
+  border-left: 0.3em solid var(--emerald);
+  background: var(--panel);
+  transform: skewX(-10deg);
+  font-size: 1.15em;
+  animation: sm-notice 0.25s ease-out;
+}
+/* Usernames in the records table's green, exactly as typed. */
+.sm-notices p b {
+  color: var(--emerald-hi);
+  text-transform: none;
+}
+@keyframes sm-notice {
+  from {
+    opacity: 0;
+    translate: -1em 0;
+  }
+}
+
+/* Bottom left: the chat stands on the key hints, whose foot is level with the timer's and the table's. */
+.sm-dock {
+  position: absolute;
+  left: 0.8em;
+  bottom: 0.9em;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.8em;
+}
+/* While paused (the pause menu and its Settings) the chat stays behind the dimmed screen, out of reach, like the rest of the HUD. */
+.sm-dock[data-paused] .sm-chat {
+  z-index: auto;
+  pointer-events: none;
+}
+/* A small see-through window that leans like the pace table; it stays in reach over the results card. */
+.sm-chat {
+  position: relative;
+  z-index: 1;
+  width: min(27em, 42vw);
+  background: rgb(9 20 46 / 58%);
+  transform-origin: bottom left;
+  pointer-events: auto;
+}
+.sm-chat header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 0.3em 0.9em;
+  background: rgb(0 163 108 / 78%);
+  font-size: 0.8em;
+  white-space: nowrap;
+}
+/* The player count opens the player list. */
+.sm-root .sm-chat-players {
+  margin: -0.3em -0.9em -0.3em 0;
+  padding: 0.3em 0.9em;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.sm-root .sm-chat-players:hover,
+.sm-root .sm-chat-players[aria-pressed="true"] {
+  background: #1cc98b;
+  box-shadow: inset 0 0 0 2px #b4ffe2;
+}
+/* The text stays upright, line by line. */
+.sm-chat header span,
+.sm-chat-log p,
+.sm-root .sm-chat input {
+  transform: skewX(calc(var(--slant) * -1));
+}
+.sm-chat-log {
+  height: 8.4em;
+  padding: 0.4em 0.9em;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--emerald) transparent;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-transform: none;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+}
+.sm-chat-log p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sm-chat-log b {
+  color: var(--emerald-hi);
+  font-weight: 800;
+}
+.sm-chat form {
+  margin: 0;
+  background: rgb(22 38 74 / 75%);
+  box-shadow: inset 0 0 0 1px rgb(180 255 226 / 30%);
+}
+.sm-chat form:focus-within {
+  background: rgb(22 38 74 / 94%);
+  box-shadow: inset 0 0 0 2px var(--emerald-hi);
+}
+/* Too many messages too fast. */
+.sm-chat form[data-held] {
+  box-shadow: inset 0 0 0 2px #ff8a8a;
+}
+.sm-root .sm-chat input {
+  display: block;
+  width: 100%;
+  padding: 0.45em 0.9em;
+  border: 0;
+  outline: none;
+  background: none;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.sm-chat input::placeholder {
+  color: #9fb4dc;
+  text-transform: uppercase;
+}
+.sm-chat input:disabled {
+  opacity: 0.5;
+}
+
+/* Centre of the screen, held up by Tab or the chat's player count: who is in the race, laid out like the records table. */
+.sm-online-list {
+  --row: min(30px, 4vh);
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  translate: -50% -50%;
+  z-index: 2;
+  width: min(21em, 70vw);
+  background: rgb(9 20 46 / 86%);
+  box-shadow: 0 0.6em 2em rgb(0 0 0 / 45%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+  pointer-events: auto;
+}
+.sm-online-list h3 {
+  margin: 0;
+  padding: 0.35em 1em;
+  background: var(--emerald);
+  text-align: center;
+  font-size: 1.5em;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+.sm-online-list ol {
+  margin: 0;
+  padding: 0.5em 1.2em 0.6em 0.8em;
+  list-style: none;
+  max-height: calc(10 * var(--row) + 1.1em);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--emerald) transparent;
+}
+/* Number, flag, name: as the records table's rows. */
+.sm-online-list li {
+  display: grid;
+  grid-template-columns: 1.6em auto 1fr;
+  /* As in the records table: the flag stands on the text's baseline. */
+  align-content: center;
+  align-items: baseline;
+  gap: 0.6em;
+  height: var(--row);
+  font-size: 0.9em;
+}
+/* The strip and the panel lean together; only the text stands upright. */
+.sm-online-list h3 span {
+  display: inline-block;
+}
+.sm-online-list h3 span,
+.sm-online-list li {
+  transform: skewX(calc(var(--slant) * -1));
+}
+.sm-online-list li em {
+  font-style: inherit;
+  text-align: right;
+}
+.sm-online-list li b {
+  text-transform: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sm-online-list li[data-own] {
+  color: var(--emerald-hi);
+}
+.sm-online-list li[data-note] {
+  display: block;
+  height: auto;
+  text-align: center;
+  color: #9fb4dc;
+}
+
+@media (max-width: 900px) {
+  /* The checkpoint count drops under the buttons here: the notices go under it. */
+  .sm-notices {
+    top: 5.6em;
+  }
+  /* A card on a narrow screen reaches the corner: the chat makes way for it. */
+  .sm-dock[data-covered] .sm-chat {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  /* Clear of the timer, level with the pace table. */
+  .sm-dock {
+    bottom: 5.5em;
+  }
+}
+@media (pointer: coarse) {
+  /* Touch: the chat stands above the steering buttons. */
+  .sm-dock {
+    bottom: 10.6em;
+  }
+  .sm-chat {
+    width: min(22em, 46vw);
+  }
+  .sm-chat-log {
+    height: 4.2em;
+  }
+}

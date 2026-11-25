@@ -1,0 +1,465 @@
+/* Multiplayer: the main menu's online pill, the server list, and the race HUD's match table, box, popup and cards. */
+
+/* "● 23 online": a light pill at the button's right end, upright like the label. */
+.sm-online-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.3em 0.85em;
+  border-radius: 999px;
+  background: #dcfff2;
+  color: #06462c;
+  font-size: 0.6em;
+  font-style: italic;
+  font-weight: 800;
+  transform: skewX(calc(var(--slant) * -1));
+}
+.sm-online-pill i,
+.sm-live i {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: var(--emerald);
+  box-shadow: 0 0 0 0 rgb(53 240 168 / 70%);
+  animation: sm-live 1.8s ease-out infinite;
+}
+@keyframes sm-live {
+  70% {
+    box-shadow: 0 0 0 0.45em rgb(53 240 168 / 0%);
+  }
+}
+
+/*
+ * Server list: the two cards lean as one block at the menus' slant, about the foot of Back under them,
+ * so the Rounds card's left edge carries Back's straight up. Its width is set from the screen (Multiplayer.tsx).
+ * Text is turned back upright piece by piece; tags, the track box and Join lean with the block.
+ */
+/* The room between the screen's top and Back: the cards stand centred in it, the title's room kept above them. */
+.sm-multi-stage {
+  /* The gap between the title's letters and the cards: the Settings title's, as on the Paint card. */
+  --title-gap: calc(1.2 * clamp(11px, 1.5vmin, 15px) + 0.22 * clamp(22px, 4.4vmin, 40px));
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* At the top: the title stands where the Settings title does, the cards under it, the car in view below. */
+  justify-content: flex-start;
+  padding-top: calc(1.15 * clamp(22px, 4.4vmin, 40px) + var(--title-gap));
+}
+.sm-multi-cards {
+  --slant: -12deg;
+  position: relative;
+  flex: none;
+  /* The two cards share their rows, so the tags and everything under them stand level whatever the text above takes. */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(5, auto);
+  gap: clamp(24px, 2.2vw, 32px);
+  transform: skewX(var(--slant));
+  /* Its origin, the foot of Back below it, is set from the screen (Multiplayer.tsx). */
+}
+/* Upright, starting straight above the Rounds card's top-left corner. */
+.sm-multi-cards > .sm-heading {
+  position: absolute;
+  left: calc(var(--title-gap) * -0.2126);
+  bottom: calc(100% + var(--title-gap));
+  line-height: 1.15;
+  white-space: nowrap;
+  transform: skewX(calc(var(--slant) * -1));
+  transform-origin: bottom left;
+}
+.sm-server {
+  --pad: clamp(14px, 2.4vmin, 28px);
+  min-width: 0;
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  --gap: clamp(8px, 1.8vmin, 18px);
+  gap: var(--gap);
+  padding-bottom: var(--pad);
+  background: rgb(9 20 46 / 92%);
+  box-shadow: inset 0 0 0 1px rgb(53 240 168 / 30%);
+  pointer-events: auto;
+  overflow: hidden;
+}
+.sm-server > :not(.sm-card-preview) {
+  margin: 0 var(--pad);
+}
+/* The green title strip across the card's top is the Paint card's (speed.css). */
+.sm-server > .sm-card-preview {
+  margin-bottom: calc(var(--pad) * 0.4);
+}
+.sm-server p,
+.sm-live,
+.sm-server li span,
+.sm-server-track > span,
+.sm-server-map,
+.sm-server-foot > span {
+  transform: skewX(calc(var(--slant) * -1));
+}
+/* The description, wrapping short of the Live badge on its first line. */
+.sm-server-about {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.2em;
+}
+.sm-server-line {
+  display: block;
+}
+
+.sm-server p {
+  flex: 1;
+  margin: 0;
+  color: #c6d4f2;
+  font-size: 1.26em;
+  font-style: italic;
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1.35;
+}
+.sm-server ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  padding: 0;
+  list-style: none;
+}
+/* Tags in taller leaning boxes. */
+.sm-server li {
+  padding: 0.5em 0.9em;
+  background: rgb(0 163 108 / 16%);
+  box-shadow: inset 0 0 0 1px rgb(53 240 168 / 45%);
+  font-size: 1em;
+  font-style: italic;
+  line-height: 1.1;
+}
+.sm-server li span {
+  display: block;
+}
+/* The track now racing: its route map under its own sky, like the campaign cards; short and wide. */
+.sm-server-track {
+  --track-h: min(168px, 21vh);
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  height: var(--track-h);
+  overflow: hidden;
+  background: linear-gradient(to top, #ffc27a, #e58a7c 45%, #27357a);
+}
+/* Spare height, as when one card's tags wrap, opens above the track box, so both cards' boxes and Join buttons stay level. */
+.sm-server > .sm-server-track {
+  margin-top: auto;
+}
+/* Join sits the card's own padding below the track box. */
+.sm-server > .sm-server-foot {
+  margin-top: calc(var(--pad) - var(--gap));
+}
+.sm-server-track[data-sky="midday"] {
+  background: linear-gradient(to top, #d3ecfd, #6aaeee 45%, #1c5fc4);
+}
+.sm-server-track[data-sky="afternoon"] {
+  background: linear-gradient(to top, #ffe6b0, #9db4d0 45%, #2a5fb4);
+}
+.sm-server-track[data-sky="dusk"] {
+  background: linear-gradient(to top, #ff7a45, #8a3d78 42%, #141a44);
+}
+.sm-server-track[data-sky="night"] {
+  background: linear-gradient(to top, #1a2f66, #0e1c44 45%, #02040c);
+}
+/* The route map: smaller than the box, upright, and clear of its leaning edge by the lean over the box's height. */
+.sm-server-map {
+  position: relative;
+  flex: 1 0 45%;
+  min-width: 0;
+  /* Upright inside the leaning box, its corners swing out by the lean over half its height: kept clear on both sides. */
+  margin: calc(var(--track-h) * 0.12) calc(var(--track-h) * 0.2126 + 0.8em) calc(var(--track-h) * 0.12) calc(var(--track-h) * 0.12);
+}
+.sm-server-map .sm-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* The name stays whole on one line; with no room it pushes the map out past the box's right edge. */
+.sm-server-track > span {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25em;
+  padding: 0 1.1em 0 2em;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 70%);
+}
+.sm-server-track small {
+  font-size: 0.75em;
+  letter-spacing: 0.12em;
+  color: #e6eeff;
+}
+.sm-server-track strong {
+  font-size: 1.45em;
+  font-weight: 900;
+}
+/* Players at the left, Join at the right, its right edge on the track box's. */
+.sm-server-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5em;
+}
+/* Players: label and count in the description's type, centred on Join's middle. */
+.sm-server-foot > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+}
+.sm-server-foot small,
+.sm-server-foot strong {
+  font-size: 1.26em;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.2;
+}
+/* The Players label: the Now racing label's size. */
+.sm-server-foot small {
+  font-size: 0.75em;
+  letter-spacing: 0.12em;
+  color: #9fb4dc;
+}
+.sm-server-foot .sm-menu-btn {
+  width: 45%;
+  height: min(56px, 8.5vh);
+}
+@media (max-width: 760px) {
+  .sm-multi-cards {
+    --slant: -3deg;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+  .sm-multi-cards > .sm-heading {
+    left: calc(var(--title-gap) * -0.0524);
+  }
+  .sm-multi-stage {
+    overflow-y: auto;
+  }
+  .sm-server {
+    grid-row: auto;
+    grid-template-rows: none;
+  }
+}
+
+/* The round's gain on the results card between rounds. */
+.sm-gain {
+  color: var(--emerald-hi);
+  font-style: normal;
+}
+
+/* Right of centre: the round or the time left, under a green title strip, and the red last call under it. */
+.sm-match-box {
+  position: absolute;
+  right: 0;
+  top: 40%;
+  translate: 0 -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.8em;
+  width: min(16em, 34vw);
+}
+.sm-match-card {
+  --slant: -12deg;
+  width: 100%;
+  background: var(--panel);
+  transform: skewX(var(--slant));
+  transform-origin: top right;
+}
+.sm-match-card h3 {
+  margin: 0;
+  padding: 0.35em 1em;
+  background: var(--emerald);
+  font-size: 0.95em;
+  font-weight: 900;
+}
+.sm-match-card h3 span,
+.sm-match-card strong {
+  display: block;
+  transform: skewX(calc(var(--slant) * -1));
+}
+.sm-match-card strong {
+  padding: 0.15em 0.6em 0.2em;
+  font-size: clamp(30px, 6.4vmin, 56px);
+  line-height: 1.05;
+  text-shadow: 0 2px 6px rgb(0 0 0 / 55%);
+}
+.sm-match-card strong i {
+  font-size: 0.55em;
+  color: #9fb4dc;
+}
+.sm-match-alert,
+.sm-match-note,
+.sm-match-popup {
+  --slant: -12deg;
+  margin: 0;
+  transform: skewX(var(--slant));
+}
+.sm-match-alert span,
+.sm-match-note span,
+.sm-match-popup span {
+  display: block;
+  transform: skewX(calc(var(--slant) * -1));
+}
+.sm-match-alert {
+  width: 100%;
+  padding: 0.45em 1em;
+  background: #d23a2c;
+  font-size: 1.35em;
+  font-weight: 900;
+  text-align: center;
+  animation: sm-alert 1s ease-in-out infinite alternate;
+}
+@keyframes sm-alert {
+  to {
+    background: #ef5140;
+  }
+}
+.sm-match-note {
+  padding: 0.35em 1em;
+  background: var(--panel);
+  color: #9fb4dc;
+}
+/* Under the popup: "Restart in 5s", in the round standings' note type on the HUD's panel. */
+.sm-match-restart {
+  --slant: -12deg;
+  position: absolute;
+  top: calc(16% + clamp(20px, 3.6vmin, 34px) * 2.4);
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  padding: 0.6em 1.5em 0.7em;
+  background: var(--panel);
+  color: #8fa3c8;
+  font-size: 0.9em;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: skewX(var(--slant));
+}
+.sm-match-restart span {
+  display: block;
+  transform: skewX(calc(var(--slant) * -1));
+}
+/* Top centre, under the checkpoints: "New best · P3". */
+.sm-match-popup {
+  position: absolute;
+  top: 16%;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0.4em 1.6em;
+  background: var(--emerald);
+  font-size: clamp(20px, 3.6vmin, 34px);
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 0 24px rgb(53 240 168 / 45%);
+  animation: sm-match-popup 2.6s ease both;
+}
+@keyframes sm-match-popup {
+  0% {
+    opacity: 0;
+    scale: 1.4;
+  }
+  12%,
+  85% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Between runs: the results, standings and podium card over the race, which plays on under it. */
+.sm-overlay.sm-match-overlay {
+  pointer-events: none;
+  background: rgb(4 9 24 / 40%);
+}
+.sm-match-overlay .sm-card {
+  pointer-events: none;
+}
+/* The card grows past its usual width when a long username needs the room, up to the screen's. */
+.sm-match-overlay .sm-card.sm-result-card {
+  width: max-content;
+  min-width: min(25em, 100%);
+  max-width: 100%;
+}
+/* Every text on a player's line, and the countdown under the rows, in the time's size. */
+.sm-match-row small {
+  font-size: inherit;
+}
+/* Every text on a player's line, and the countdown, in italics like the rest of the UI. */
+.sm-match-row > span > *,
+.sm-match-overlay .sm-card-note {
+  font-style: italic;
+}
+.sm-match-overlay .sm-card-note {
+  font-size: inherit;
+}
+.sm-match-row em {
+  width: 1.4em;
+  font-style: inherit;
+  text-align: right;
+}
+.sm-match-row b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+}
+.sm-match-row .sm-gain {
+  min-width: 2.4em;
+  text-align: right;
+}
+.sm-match-row .sm-match-total {
+  min-width: 2em;
+  text-align: right;
+}
+.sm-match-row i {
+  min-width: 5.5em;
+  font-style: inherit;
+  text-align: right;
+}
+.sm-match-overlay .sm-card-row .sm-coin {
+  --size: min(28px, 4vh);
+}
+/* Time attack's time left: bare, right-aligned on the same edge as the speed, in the race timer's type. */
+.sm-match-clock {
+  position: absolute;
+  /* The speed's right gap, in the HUD's own text size, not the clock's. */
+  right: 0.8em;
+  top: 40%;
+  translate: 0 -50%;
+  line-height: 1;
+}
+/* Rounds' last call: the same clock, in red. */
+.sm-match-clock[data-alert] strong {
+  color: #ff4a3a;
+}
+.sm-match-clock strong {
+  display: block;
+  font-size: clamp(30px, 6.4vmin, 56px);
+  line-height: 1;
+  text-shadow: 0 2px 6px rgb(0 0 0 / 75%);
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .sm-match-clock {
+    top: 34%;
+  }
+  .sm-match-box {
+    top: 34%;
+    font-size: 0.85em;
+  }
+}

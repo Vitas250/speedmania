@@ -1,0 +1,79 @@
+/* Country flags: a 3:2 frame as tall as the capitals beside it, leaning at the menus' slant; what a flag leaves of the frame stays clear. */
+.sm-cflag {
+  flex: none;
+  display: inline-block;
+  height: 0.72em;
+  width: 1.08em;
+  object-fit: contain;
+  transform: skewX(-12deg);
+}
+/* In a leaning card's text box the card's own lean already tilts it. */
+.sm-card .sm-input .sm-cflag {
+  transform: none;
+}
+
+/* Country picker: the field, and the list that opens under it. */
+.sm-country .sm-input {
+  align-items: center;
+  padding-left: 1em;
+}
+.sm-country .sm-input .sm-cflag {
+  height: 0.94em;
+  width: 1.41em;
+}
+.sm-country .sm-input .sm-cflag:not([src]) {
+  display: none;
+}
+.sm-country-list {
+  max-height: 13em;
+  margin: 0 1.5em;
+  padding: 0.3em 0;
+  overflow: hidden auto;
+  list-style: none;
+  background: rgb(6 14 34 / 96%);
+  box-shadow: inset 0 0 0 2px rgb(180 255 226 / 35%);
+  scrollbar-width: thin;
+  scrollbar-color: var(--emerald) transparent;
+}
+.sm-country-list button {
+  display: block;
+  width: 100%;
+  padding: 0.35em 1em;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-transform: none;
+  cursor: pointer;
+}
+.sm-country-list button > span {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  transform: skewX(calc(var(--slant) * -1));
+}
+.sm-country-list button:hover,
+.sm-country-list button:focus-visible {
+  background: var(--emerald);
+  outline: none;
+}
+.sm-country-list button[aria-selected="true"] {
+  color: var(--emerald-hi);
+}
+.sm-country-list button[aria-selected="true"]:hover,
+.sm-country-list button[aria-selected="true"]:focus-visible {
+  color: #fff;
+}
+.sm-country-list li[data-note] {
+  padding: 0.35em 1em;
+  color: #8fa3c8;
+}
+
+/* Settings: the picker sits flush in the profile section. */
+.sm-field .sm-country .sm-input,
+.sm-field .sm-country-list {
+  margin: 0;
+}
+.sm-field .sm-country .sm-input input {
+  font-size: 1em;
+  padding: 0.5em 0.8em;
+}

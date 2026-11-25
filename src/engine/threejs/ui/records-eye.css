@@ -1,0 +1,126 @@
+/* The in-game Records panel only (.sm-records[data-ghosts]): the ghost eye after each time, the hover fill and the watched row. */
+
+/* The lists reach the panel's edges, so a row's fill runs edge to edge; the rows keep the panel's padding inside. */
+.sm-records[data-ghosts] ol {
+  margin: 0 -1.1em 0 -0.8em;
+}
+.sm-records[data-ghosts] li:not([data-note]) {
+  grid-template-columns: 1.6em auto 1fr auto auto;
+  padding: 0 0.75em 0 0.8em;
+}
+.sm-records[data-ghosts] .sm-eye {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  /* Its own click area round the icon; the negative margins keep the icon where the row's gap puts it, and its padding
+     out of the row's height, so the eye stands on the middle of the text's line, not below it. */
+  padding: 0.3em;
+  margin: -0.4em -0.3em -0.4em -0.2em;
+  border: 0;
+  background: none;
+  color: #ffffff;
+  opacity: 0.5;
+  cursor: pointer;
+}
+.sm-records[data-ghosts] .sm-eye svg {
+  display: block;
+  width: 1.2em;
+  height: 1.2em;
+}
+.sm-records[data-ghosts] .sm-eye[aria-pressed="true"] {
+  opacity: 1;
+}
+/* The player's own row: its eye in the row's green. */
+.sm-records[data-ghosts] li[data-own] .sm-eye {
+  color: #77edad;
+}
+
+/* A record with no saved run: a dim eye that cannot be clicked, and a row that cannot be watched. */
+.sm-records[data-ghosts] .sm-eye[aria-disabled="true"],
+.sm-records[data-ghosts] .sm-eye[aria-disabled="true"]:hover {
+  /* The icon alone is dimmed, so its tooltip shows at full strength. */
+  opacity: 1;
+  cursor: default;
+}
+.sm-records[data-ghosts] .sm-eye[aria-disabled="true"] svg {
+  opacity: 0.2;
+}
+.sm-records[data-ghosts] .sm-eye {
+  position: relative;
+}
+/*
+ * The eye's click area: the row's whole eye column, invisible. It runs from a small gap after the time to the row's right
+ * edge (the row's right padding less the eye's negative margin), the full height of the row, so the areas of two rows meet.
+ * Clicks and hovers on it are the eye's own: they toggle the ghost, show its hover look and tooltip, never watch the row.
+ */
+.sm-records[data-ghosts] .sm-eye::before {
+  content: "";
+  position: absolute;
+  left: -0.2em;
+  right: -0.45em;
+  top: 50%;
+  height: var(--row);
+  translate: 0 -50%;
+}
+/* Its tooltip, to the eye's left, inside the row so the list's scroll edge never cuts it. */
+.sm-records[data-ghosts] .sm-eye[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  translate: -0.3em -50%;
+  padding: 0.25em 0.5em;
+  background: #0b1a3a;
+  color: #ffffff;
+  font-size: 0.8em;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: none;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.sm-records[data-ghosts] .sm-eye[data-tip]:hover::after {
+  opacity: 1;
+}
+/* A run on its way: the eye pulses until it is here. */
+.sm-records[data-ghosts] .sm-eye[data-loading] svg {
+  animation: sm-eye-wait 0.8s ease-in-out infinite alternate;
+}
+@keyframes sm-eye-wait {
+  to {
+    opacity: 0.25;
+  }
+}
+
+/* A row being watched: green fill, black content and eye. */
+.sm-records[data-ghosts] li[data-watched] {
+  background: #77edad;
+  color: #000000;
+  text-shadow: none;
+}
+.sm-records[data-ghosts] li[data-watched] .sm-eye {
+  color: #000000;
+}
+
+@media (hover: hover) {
+  /* Hovered with the mouse: light grey-white fill, black content and eye, over any row style. */
+  .sm-records[data-ghosts] li[data-watchable] {
+    cursor: pointer;
+  }
+  .sm-records[data-ghosts] li:not([data-note]):hover {
+    background: #e2ddde;
+    color: #000000;
+    text-shadow: none;
+  }
+  .sm-records[data-ghosts] li:not([data-note]):hover .sm-eye {
+    color: #000000;
+  }
+  /* Over the eye itself: an eye that is off lifts to 80%; one that is on stays at full. */
+  .sm-records[data-ghosts] .sm-eye:hover {
+    opacity: 0.8;
+  }
+  .sm-records[data-ghosts] .sm-eye[aria-pressed="true"]:hover {
+    opacity: 1;
+  }
+}

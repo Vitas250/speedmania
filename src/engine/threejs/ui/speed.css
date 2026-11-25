@@ -1,0 +1,958 @@
+.sm-root {
+  --emerald: #00a36c;
+  --emerald-hi: #35f0a8;
+  --navy: #0b1a3a;
+  --panel: rgb(9 20 46 / 86%);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #fff;
+  font-family: "Segoe UI", Inter, "Helvetica Neue", Arial, sans-serif;
+  font-style: italic;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  user-select: none;
+  font-size: clamp(11px, 1.5vmin, 15px);
+}
+.sm-root button,
+.sm-root input {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+.sm-auto {
+  pointer-events: auto;
+}
+
+/* Slanted parallelogram shapes */
+.sm-btn {
+  pointer-events: auto;
+  display: block;
+  width: 100%;
+  padding: 0.75em 1.6em;
+  border: 0;
+  background: var(--emerald);
+  clip-path: polygon(0.9em 0, 100% 0, calc(100% - 0.9em) 100%, 0 100%);
+  font-size: 1.45em;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s, transform 0.12s;
+}
+.sm-btn:hover:not(:disabled),
+.sm-btn:focus-visible {
+  background: #fff;
+  color: #06331f;
+  outline: none;
+}
+.sm-btn:disabled {
+  background: rgb(36 54 92 / 85%);
+  color: #8fa3c8;
+  cursor: default;
+}
+.sm-btn small {
+  margin-left: 0.8em;
+  font-size: 0.55em;
+  opacity: 0.85;
+}
+.sm-btn.sm-ghost {
+  background: rgb(22 38 74 / 92%);
+}
+.sm-btn.sm-ghost:hover,
+.sm-btn.sm-ghost:focus-visible {
+  background: #fff;
+}
+.sm-panel {
+  background: var(--panel);
+  clip-path: polygon(1em 0, 100% 0, calc(100% - 1em) 100%, 0 100%);
+  padding: 0.7em 1.6em;
+}
+
+/* Menu screens */
+.sm-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(14px, 4vmin, 44px);
+  gap: 1.2em;
+}
+.sm-title {
+  /* As wide as its text: on the main menu it is moved along the buttons' slant. */
+  align-self: flex-start;
+  margin: 0;
+  font-size: clamp(30px, 7vmin, 68px);
+  font-weight: 900;
+  line-height: 0.95;
+  text-shadow: 0 0.06em 0 rgb(0 0 0 / 35%);
+}
+.sm-title em {
+  color: var(--emerald-hi);
+}
+.sm-heading {
+  margin: 0;
+  font-size: clamp(22px, 4.4vmin, 40px);
+  font-weight: 900;
+}
+.sm-profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8em;
+  align-self: flex-start;
+  /* The badge, not the faint panel behind it, is what lines up with the title's first letter on the buttons' slant: it sits close to the panel's edge, and the panel reaches half an em past the line. */
+  padding-left: 0.9em;
+  margin-left: -0.5em;
+  /* No box behind it: the flag and text sit on the background; its padding keeps them where they were. */
+  background: none;
+}
+.sm-profile i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.4em;
+  height: 2.4em;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px #9fb4dc;
+  color: #9fb4dc;
+  transition: background 0.12s, color 0.12s;
+}
+/* Signed in: the badge fills with green. */
+.sm-profile[data-signed] i {
+  background: var(--emerald);
+  box-shadow: none;
+  color: #fff;
+}
+/* With a country set, its 3:2 flag takes the badge's place, as tall as the badge and leaning like the menus. */
+.sm-profile-flag {
+  flex: none;
+  width: 2.85em;
+  height: 1.9em;
+  margin-right: 0.35em;
+  object-fit: contain;
+  transform: skewX(-12deg);
+}
+.sm-profile i svg {
+  width: 1.5em;
+  height: 1.5em;
+  fill: currentColor;
+}
+.sm-profile small,
+.sm-note {
+  display: block;
+  font-size: 0.8em;
+  color: #9fb4dc;
+  font-weight: 700;
+}
+/* Slanted containers are skewed once, so every button edge inside lies on one diagonal. */
+.sm-slant,
+.sm-nav,
+.sm-grid,
+.sm-pace,
+.sm-card {
+  --slant: -12deg;
+  transform: skewX(var(--slant));
+}
+.sm-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(460px, 34vw);
+  margin-top: auto;
+  margin-bottom: auto;
+  transform-origin: bottom left;
+}
+.sm-menu-btn {
+  pointer-events: auto;
+  width: 100%;
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: min(64px, 11vh);
+  padding: 0 1.5em;
+  border: 0;
+  background: var(--emerald);
+  font-size: clamp(16px, 2.9vmin, 24px);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s, box-shadow 0.12s, transform 0.12s;
+}
+/* Counter-skew so the labels stay upright italic. */
+.sm-menu-btn span {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.8em;
+  line-height: 1.1;
+  transform: skewX(calc(var(--slant) * -1));
+  text-shadow: 0 1px 2px rgb(0 40 25 / 55%);
+}
+.sm-menu-btn small {
+  font-size: 0.5em;
+}
+/* A medal at the button's right end, upright like the label. */
+.sm-menu-btn > .sm-coin {
+  --size: min(44px, 7.5vh);
+  flex: none;
+  display: inline-grid;
+  /* The label's baseline alignment must not reach the emblem. */
+  place-items: center;
+}
+.sm-menu-btn:hover:not(:disabled),
+.sm-menu-btn:focus {
+  background: #1cc98b;
+  box-shadow: inset 0 0 0 2px #b4ffe2, 0 0 22px rgb(53 240 168 / 60%);
+  outline: none;
+}
+/* A button with a medal fades to a light green behind it, starting well ahead of the medal. Over the button's own green, at rest and lit. */
+.sm-menu-btn:has(> .sm-coin[data-medal]) {
+  background-image: linear-gradient(90deg, transparent 40%, #dcfff2);
+}
+.sm-menu-btn:disabled {
+  background: #182b57;
+  color: #8fa3c8;
+  cursor: default;
+}
+.sm-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em 1.4em;
+  margin-top: auto;
+  font-size: 0.85em;
+  color: #c6d4f2;
+}
+.sm-hints b {
+  padding: 0.1em 0.5em;
+  margin-right: 0.4em;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 0.3em;
+  font-style: normal;
+}
+.sm-side {
+  width: min(30em, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9em;
+  overflow-y: auto;
+  pointer-events: auto;
+  padding-right: 0.4em;
+}
+/* A green bar that stays in view whenever the list is longer than its space. */
+.sm-side::-webkit-scrollbar {
+  width: 8px;
+}
+.sm-side::-webkit-scrollbar-track {
+  background: rgb(9 20 46 / 70%);
+}
+.sm-side::-webkit-scrollbar-thumb {
+  background: var(--emerald);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .sm-side {
+    scrollbar-width: thin;
+    scrollbar-color: var(--emerald) rgb(9 20 46 / 70%);
+  }
+}
+/* Under the list, as wide as it. */
+.sm-side-foot {
+  flex: none;
+  width: min(30em, 100%);
+  transform-origin: bottom left;
+}
+.sm-side-foot .sm-menu-btn {
+  height: min(48px, 8vh);
+}
+.sm-field {
+  background: var(--panel);
+  padding: 0.8em 1em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  border-left: 0.3em solid var(--emerald);
+}
+.sm-field > span {
+  font-size: 0.85em;
+  color: #9fb4dc;
+}
+.sm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+}
+.sm-swatch {
+  width: 2.3em;
+  height: 2.3em;
+  border: 2px solid transparent;
+  transform: skewX(-10deg);
+  cursor: pointer;
+  padding: 0;
+}
+.sm-swatch[aria-pressed="true"] {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--emerald-hi);
+}
+.sm-chip {
+  padding: 0.45em 1em;
+  border: 0;
+  background: rgb(36 54 92 / 90%);
+  transform: skewX(-10deg);
+  cursor: pointer;
+}
+.sm-chip[aria-pressed="true"] {
+  background: var(--emerald);
+}
+.sm-root input[type="range"] {
+  flex: 1;
+  accent-color: var(--emerald);
+  min-width: 8em;
+}
+.sm-keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3em 1em;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+.sm-keys b {
+  color: var(--emerald-hi);
+}
+
+/* Season screen: grid top-left, details card on the right, the car low in the centre. */
+.sm-campaign {
+  --top: calc(clamp(14px, 4vmin, 44px) + clamp(22px, 4.4vmin, 40px) + 1.2em);
+  --tile: min(60px, 8.4vh);
+  --inset: min(8px, 1.1vh);
+  --gap: min(10px, 1.4vh);
+  --pad: min(12px, 1.7vh);
+  --tier: min(16px, 2.2vh);
+  /* The table's height: its tier bars over three rows of tiles. */
+  --table: calc(2 * var(--pad) + var(--tier) + 3 * var(--tile) + 3 * var(--gap));
+}
+/* The heading starts at the table's leaning top-left corner. */
+.sm-campaign .sm-heading {
+  line-height: 1;
+  margin-left: calc(0.2126 * var(--table));
+}
+.sm-campaign-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+/* Campaign footer: the switch between medals and leaderboards, over Back; the pair stays left of the car. */
+.sm-back {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  gap: 10px;
+  transform-origin: bottom left;
+}
+.sm-back .sm-menu-btn {
+  width: min(240px, 40vw);
+  height: min(48px, 8vh);
+}
+/* Wide enough for the longer of the switch's two labels on one line. */
+.sm-back .sm-menu-btn[data-ghost],
+.sm-campaign .sm-back .sm-menu-btn {
+  width: 12em;
+}
+/* At rest it carries the hover outline, without the glow, so it stands off the dark scene. */
+.sm-back .sm-menu-btn[data-ghost]:not(:hover, :focus) {
+  box-shadow: inset 0 0 0 2px #b4ffe2;
+}
+.sm-back .sm-menu-btn span {
+  white-space: nowrap;
+}
+.sm-grid {
+  width: 60%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--gap);
+  padding: var(--pad);
+  background: linear-gradient(160deg, rgb(0 163 108 / 88%), rgb(4 86 62 / 90%));
+  transform-origin: bottom left;
+  pointer-events: auto;
+}
+.sm-tier {
+  display: flex;
+  align-items: center;
+  height: var(--tier);
+  padding-left: 0.6em;
+  font-size: min(10px, 1.4vh);
+  line-height: 1;
+  letter-spacing: 0.08em;
+}
+.sm-tier span {
+  transform: skewX(calc(var(--slant) * -1));
+}
+/* Number and medal stay upright inside the leaning tile. */
+.sm-tile > span {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transform: skewX(calc(var(--slant) * -1));
+}
+/* The medal keeps one margin above, below and to its right. */
+.sm-tile .sm-coin {
+  --size: calc(var(--tile) - 2 * var(--inset));
+}
+.sm-tile {
+  display: flex;
+  align-items: center;
+  height: var(--tile);
+  padding: 0 var(--inset) 0 0.45em;
+  border: 0;
+  background: #e9f3ee;
+  color: #0b3a2a !important;
+  font-size: clamp(18px, 4.4vh, 32px);
+  font-weight: 900;
+  cursor: pointer;
+  transition: box-shadow 0.12s, background 0.12s;
+}
+/* Open tiles brighten to white with the selected tile's outline and a soft white glow. */
+.sm-tile:hover:not(:disabled, [aria-pressed="true"]),
+.sm-tile:focus-visible:not([aria-pressed="true"]) {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px #35f0a8, 0 0 12px rgb(255 255 255 / 40%);
+  outline: none;
+}
+.sm-tile:disabled {
+  background: #1c3a33;
+  color: #7c958b !important;
+  cursor: default;
+}
+.sm-tile[aria-pressed="true"] {
+  background: #06331f;
+  color: #fff !important;
+  box-shadow: inset 0 0 0 2px #b4ffe2, 0 0 18px rgb(53 240 168 / 65%);
+  outline: none;
+}
+.sm-lock {
+  width: min(24px, 3.4vh);
+  height: min(24px, 3.4vh);
+  margin-right: 0.3em;
+  opacity: 0.75;
+}
+/* Medal coins: an emblem and a shine; without a medal, a faint outline. */
+.sm-coin {
+  --size: min(44px, 6vh);
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  border: 2px solid rgb(180 255 226 / 35%);
+}
+.sm-coin[data-medal] {
+  border: 0;
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / 60%) 0 16%, transparent 40%),
+    radial-gradient(circle at 35% 30%, var(--hi), var(--lo));
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 40%), inset 0 0 0 5px rgb(0 0 0 / 14%), 0 2px 4px rgb(0 0 0 / 40%);
+}
+/* The emblem: an engraved star, or Champion's cut gem. */
+.sm-coin svg {
+  display: block;
+  width: 60%;
+  height: 60%;
+}
+.sm-coin[data-medal="champion"] {
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / 45%) 0 14%, transparent 36%),
+    radial-gradient(circle at 35% 30%, #1fd98a, #008f55 48%, #005a35);
+  box-shadow: inset 0 0 0 2px #1fd98a, inset 0 0 0 5px rgb(0 60 35 / 35%), 0 2px 4px rgb(0 0 0 / 40%);
+}
+.sm-coin[data-medal="gold"] {
+  --hi: #fff1a8;
+  --lo: #d99a00;
+}
+.sm-coin[data-medal="silver"] {
+  --hi: #fff;
+  --lo: #8e9db0;
+}
+.sm-coin[data-medal="bronze"] {
+  --hi: #ffd0a6;
+  --lo: #a8571f;
+}
+/* Track details: navy strips inside one slanted panel, text un-skewed strip by strip. */
+.sm-card {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 29.5%;
+  height: calc(70vh - var(--top));
+  display: flex;
+  flex-direction: column;
+  background: rgb(9 20 46 / 92%);
+  transform-origin: top right;
+  pointer-events: auto;
+}
+.sm-card-best > span,
+.sm-card-row > span,
+.sm-card-note > span,
+.sm-card-preview h3 > span {
+  display: flex;
+  transform: skewX(calc(var(--slant) * -1));
+}
+.sm-card-preview {
+  flex: 1;
+  min-height: 3.5em;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background:
+    linear-gradient(to top, #4a5360 0 34%, transparent 34%),
+    radial-gradient(ellipse 70% 90% at 50% 100%, transparent 58%, #16264a 59% 66%, transparent 67%),
+    linear-gradient(to top, #ffc27a, #e58a7c 45%, #27357a);
+}
+/* Track cards and the race's live map (live-map.css): the route map under the track's own sky. */
+.sm-card-preview[data-sky="sunset"],
+.sm-map[data-sky="sunset"] {
+  background: linear-gradient(to top, #ffc27a, #e58a7c 45%, #27357a);
+}
+.sm-card-preview[data-sky="midday"],
+.sm-map[data-sky="midday"] {
+  background: linear-gradient(to top, #d3ecfd, #6aaeee 45%, #1c5fc4);
+}
+.sm-card-preview[data-sky="afternoon"],
+.sm-map[data-sky="afternoon"] {
+  background: linear-gradient(to top, #ffe6b0, #9db4d0 45%, #2a5fb4);
+}
+.sm-card-preview[data-sky="dusk"],
+.sm-map[data-sky="dusk"] {
+  background: linear-gradient(to top, #ff7a45, #8a3d78 42%, #141a44);
+}
+.sm-card-preview[data-sky="night"],
+.sm-map[data-sky="night"] {
+  background: linear-gradient(to top, #1a2f66, #0e1c44 45%, #02040c);
+}
+.sm-thumb {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  height: 0;
+  object-fit: contain;
+}
+.sm-card-preview h3 {
+  width: 100%;
+  margin: 0;
+  padding: 0.35em 1.1em;
+  background: var(--emerald);
+  font-size: 1.3em;
+  font-weight: 900;
+}
+.sm-card-best {
+  padding: 0.7em 1.5em 0.5em;
+}
+.sm-card-best > span {
+  flex-direction: column;
+  gap: 0.2em;
+}
+.sm-card-best small {
+  font-size: 0.8em;
+  color: #9fb4dc;
+}
+.sm-card-best strong {
+  font-size: clamp(22px, 5vh, 36px);
+  line-height: 1;
+}
+.sm-card-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: min(38px, 5.3vh);
+  padding: 0 1.5em;
+}
+.sm-card-row > span {
+  flex: 1;
+  align-items: center;
+  gap: 0.8em;
+}
+.sm-card-row b {
+  flex: 1;
+}
+.sm-card-row .sm-coin {
+  --size: min(32px, 4.4vh);
+}
+.sm-card-row[data-earned] {
+  color: var(--emerald-hi);
+}
+.sm-card-row[data-best] {
+  background: rgb(53 240 168 / 14%);
+  box-shadow: inset 0 0 0 1px rgb(180 255 226 / 60%);
+}
+.sm-card .sm-menu-btn {
+  margin-top: 0.6em;
+}
+.sm-card-note {
+  margin: 0;
+  padding: 0.6em 1.5em 0.8em;
+  font-size: 0.72em;
+  font-weight: 700;
+  color: #8fa3c8;
+}
+/* Finish results: the same card, centred over the race. */
+.sm-card.sm-result-card {
+  position: static;
+  width: min(25em, 100%);
+  height: auto;
+  transform-origin: center;
+}
+.sm-result-card .sm-card-preview {
+  flex: none;
+  height: min(96px, 13vh);
+}
+.sm-card-best b {
+  font-size: 0.9em;
+}
+/* Garage: the same card on the left, a title strip over the colour pickers. */
+.sm-card.sm-garage-card {
+  position: relative;
+  width: min(28em, 100%);
+  height: auto;
+  /* The gap between the title's letters and the card, as under the Settings title: the screen's own gap
+     plus the extra room that title's taller line box leaves under its letters. */
+  --title-gap: calc(1.2 * clamp(11px, 1.5vmin, 15px) + 0.22 * clamp(22px, 4.4vmin, 40px));
+  /* Room above for the title and that gap. */
+  margin-top: calc(1.15 * clamp(22px, 4.4vmin, 40px) + var(--title-gap));
+  transform-origin: bottom left;
+}
+/* The title stays upright and starts straight above the card's top-left corner: the card leans, so the
+   point a gap above that corner lies further right, and the title is moved back by the lean over the gap. */
+.sm-garage-card .sm-heading {
+  position: absolute;
+  left: calc(var(--title-gap) * -0.2126);
+  bottom: calc(100% + var(--title-gap));
+  line-height: 1.15;
+  white-space: nowrap;
+  transform: skewX(calc(var(--slant) * -1));
+  transform-origin: bottom left;
+}
+/* The Paint card's title strip; the multiplayer server cards wear the same one. */
+.sm-garage-card .sm-card-preview,
+.sm-server .sm-card-preview {
+  flex: none;
+  min-height: 0;
+  background: none;
+}
+.sm-garage-card .sm-card-best > span {
+  gap: 0.5em;
+}
+/* Each colour set fills two rows of eight. */
+.sm-garage-card .sm-row {
+  display: grid;
+  grid-template-columns: repeat(8, 2.3em);
+}
+/* Swatches lean with the card. */
+.sm-garage-card .sm-swatch {
+  transform: skewX(var(--slant));
+}
+.sm-garage-card .sm-menu-btn {
+  height: min(52px, 8vh);
+}
+.sm-result-card .sm-menu-btn {
+  height: min(52px, 8vh);
+}
+/* Pause: the same card with a title strip. */
+.sm-pause-card .sm-card-preview {
+  height: auto;
+  min-height: 0;
+  background: none;
+}
+.sm-menu-btn[data-ghost] {
+  background: #182b57;
+}
+/* Sizes that must beat the inherited button font. */
+.sm-root .sm-menu-btn {
+  font-size: clamp(16px, 2.9vmin, 24px);
+}
+.sm-root .sm-tile {
+  font-size: clamp(18px, 4.4vh, 32px);
+}
+/* Narrow screens: grid and card stack and scroll. */
+@media (max-width: 760px) {
+  .sm-root .sm-tile {
+    font-size: 17px;
+  }
+  .sm-campaign-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1em;
+    overflow-y: auto;
+    pointer-events: auto;
+  }
+  .sm-grid {
+    --slant: -3deg;
+    width: auto;
+    gap: 6px;
+    padding: 10px;
+  }
+  .sm-campaign .sm-heading {
+    margin-left: 0;
+  }
+  .sm-tile {
+    height: 52px;
+    font-size: 17px;
+  }
+  .sm-tile .sm-coin {
+    --size: 22px;
+  }
+  .sm-lock {
+    width: 14px;
+    height: 14px;
+  }
+  .sm-card {
+    --slant: -3deg;
+    position: static;
+    flex: none;
+    width: auto;
+    height: auto;
+    transform-origin: center;
+  }
+  .sm-card-preview {
+    flex: none;
+    height: 6em;
+  }
+}
+.sm-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Race HUD */
+.sm-top-left {
+  position: absolute;
+  top: 0.8em;
+  left: 0.8em;
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+}
+.sm-icon {
+  pointer-events: auto;
+  padding: 0.45em 0.9em;
+  border: 0;
+  background: var(--panel);
+  transform: skewX(-10deg);
+  cursor: pointer;
+}
+.sm-icon:hover {
+  background: var(--emerald);
+}
+.sm-top-right {
+  position: absolute;
+  top: 0.8em;
+  right: 0.8em;
+  text-align: right;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 70%);
+}
+.sm-speed {
+  font-size: 2.6em;
+  line-height: 1;
+}
+.sm-speed small {
+  font-size: 0.35em;
+  margin-left: 0.3em;
+}
+/* Top centre, level with the middle of the buttons on the left. */
+.sm-checkpoints {
+  position: absolute;
+  top: 0.8em;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0.45em 0;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 70%);
+}
+/* Its foot stands on the same line as the key hints on the left and the table on the right. */
+.sm-timer {
+  position: absolute;
+  left: 50%;
+  bottom: 0.9em;
+  translate: -50% 0;
+  text-align: center;
+  text-shadow: 0 2px 6px rgb(0 0 0 / 75%);
+}
+.sm-timer strong {
+  display: block;
+  font-size: clamp(30px, 6.4vmin, 56px);
+  line-height: 0.8;
+}
+.sm-split {
+  display: inline-block;
+  margin-bottom: 0.35em;
+  padding: 0.2em 1em;
+  font-size: 1.5em;
+  background: var(--panel);
+  transform: skewX(-10deg);
+}
+.sm-split[data-tone="ahead"],
+.sm-ahead {
+  color: #55a8ff;
+}
+.sm-split[data-tone="behind"],
+.sm-behind {
+  color: #ff5a5a;
+}
+/* Shown above the timer while the car can only coast. */
+.sm-engine-off {
+  margin-inline: 0.3em;
+  color: #fff;
+  background: rgb(200 40 34 / 90%);
+}
+.sm-pace {
+  position: absolute;
+  right: 0.8em;
+  bottom: 0.9em;
+  min-width: 14em;
+  padding: 0 0.8em 0.5em;
+  background: var(--panel);
+  font-size: 0.85em;
+}
+/* The green bar across the top carries the track's name. */
+.sm-pace-track {
+  margin: 0 -0.8em 0.5em;
+  padding: 0.3em 0.8em;
+  background: var(--emerald);
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The panel leans like the menu cards; its text stays upright, line by line. */
+.sm-pace {
+  transform-origin: top right;
+}
+.sm-pace-track span {
+  display: block;
+}
+.sm-pace-track span,
+.sm-pace header,
+.sm-pace div {
+  transform: skewX(calc(var(--slant) * -1));
+}
+.sm-pace header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  margin-bottom: 0.3em;
+}
+.sm-pace header small {
+  color: #9fb4dc;
+}
+/* Fixed columns: the panel keeps one size whatever the splits read, up to 00:00.000 and +000.000. */
+.sm-pace div {
+  display: grid;
+  grid-template-columns: 4em 5.8em 5.8em;
+  gap: 0.8em;
+  white-space: nowrap;
+  padding: 0.12em 0;
+}
+.sm-pace div[data-now="true"] {
+  color: var(--emerald-hi);
+}
+/* Key hints: the foot of the bottom-left dock, under the chat (race-online.css). */
+.sm-controls {
+  max-width: 30vw;
+  font-size: 0.72em;
+  font-weight: 700;
+  color: #dbe5fa;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
+  line-height: 1.7;
+}
+.sm-controls b {
+  color: var(--emerald-hi);
+  margin-right: 0.3em;
+}
+.sm-controls span {
+  margin-right: 1em;
+  white-space: nowrap;
+}
+.sm-count {
+  position: absolute;
+  top: 26%;
+  left: 50%;
+  translate: -50% -50%;
+  font-size: clamp(64px, 20vmin, 180px);
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 0.05em 0 rgb(0 0 0 / 40%);
+  animation: sm-pop 0.45s ease-out;
+}
+.sm-count[data-go="true"] {
+  color: var(--emerald-hi);
+}
+@keyframes sm-pop {
+  from {
+    scale: 1.7;
+    opacity: 0;
+  }
+}
+
+/* Overlays */
+.sm-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1em;
+  background: rgb(4 9 24 / 62%);
+  pointer-events: auto;
+  overflow-y: auto;
+}
+
+/* Touch driving controls */
+.sm-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .sm-touch {
+    position: absolute;
+    inset: auto 0 4.6em 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 0.8em;
+  }
+  .sm-touch div {
+    display: flex;
+    gap: 0.6em;
+  }
+  .sm-touch button {
+    pointer-events: auto;
+    width: 4.6em;
+    height: 4.6em;
+    border: 2px solid rgb(255 255 255 / 55%);
+    border-radius: 50%;
+    background: rgb(9 20 46 / 55%);
+    font-size: 1.1em;
+    touch-action: none;
+  }
+  .sm-controls,
+  .sm-pace {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  /* The buttons reach the middle of a narrow screen: the count drops under them. */
+  .sm-checkpoints {
+    top: 3.2em;
+  }
+}
+@media (max-width: 640px) {
+  .sm-controls {
+    display: none;
+  }
+  .sm-pace {
+    bottom: 5.5em;
+    min-width: 11em;
+  }
+  .sm-nav {
+    width: min(460px, calc(100% - 70px));
+    /* Sit under the title on narrow screens so the stack stays clear of the car. */
+    margin-top: 1em;
+  }
+}

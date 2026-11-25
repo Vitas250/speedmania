@@ -1,0 +1,43 @@
+.music-test {
+  height: 100%;
+  overflow-y: auto;
+  background: radial-gradient(ellipse at 90% 0%, #103c47 0, transparent 55%), #081329;
+  color: #eef5ff;
+  padding: clamp(24px, 6vw, 76px) clamp(18px, 5vw, 64px);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  color-scheme: dark;
+}
+.music-test * { box-sizing: border-box; }
+.music-test .mt-wrap { max-width: 880px; margin: 0 auto; }
+.music-test .mt-eyebrow { color: #57e8b0; font-size: 12px; letter-spacing: .17em; font-weight: 750; }
+.music-test h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.05; margin: 16px 0 12px; font-weight: 850; font-style: italic; letter-spacing: -.04em; }
+.music-test .mt-intro { color: #b1c2da; max-width: 580px; margin: 0; line-height: 1.65; }
+.music-test .mt-specs { display: flex; flex-wrap: wrap; gap: 10px; margin: 28px 0; }
+.music-test .mt-specs span { padding: 9px 14px; border: 1px solid #2e4560; background: #10233c; font-size: 13px; font-weight: 650; }
+.music-test .mt-card { background: #0c1b33; border: 1px solid #284260; padding: clamp(20px, 4vw, 36px); box-shadow: 0 16px 60px #0003; }
+.music-test .mt-card-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.music-test .mt-chords { color: #d4e3f4; letter-spacing: .035em; font-size: 17px; font-weight: 650; }
+.music-test .mt-small { font-size: 12px; color: #9cacc3; line-height: 1.6; }
+.music-test .mt-wave { display: block; width: 100%; height: 72px; margin: 10px 0 22px; }
+.music-test audio { display: block; width: 100%; margin: 12px 0 22px; height: 44px; }
+.music-test .mt-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.music-test .mt-primary { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 9px; border: 0; padding: 15px 25px; background: #18c68a; color: #031e17; font: inherit; font-weight: 800; cursor: pointer; text-decoration: none; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+.music-test .mt-primary:hover:not(:disabled) { background: #75ffd1; }
+.music-test .mt-primary:focus-visible { outline: none; background: #b4ffe5; }
+.music-test .mt-primary:disabled { background: #26465a; color: #d4e3f4; cursor: wait; }
+.music-test .mt-secondary { background: transparent; border: 0; padding: 10px 0; color: #c4d7ed; font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.music-test .mt-progress { margin: 18px 0 4px; }
+.music-test progress { width: 100%; height: 8px; display: block; accent-color: #39e6ad; margin-top: 12px; }
+.music-test .mt-status { color: #9cacc3; font-size: 13px; line-height: 1.6; margin: 18px 0 0; }
+.music-test .mt-error { color: #ffb5b5; }
+.music-test h2 { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #8faac8; margin: 32px 0 16px; }
+.music-test .mt-sections { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: #25374d; border: 1px solid #25374d; }
+.music-test .mt-sections li { display: flex; align-items: baseline; gap: 14px; background: #0a192d; padding: 14px 18px; font-size: 13px; }
+.music-test .mt-sections time { color: #63dfb1; min-width: 45px; font-variant-numeric: tabular-nums; }
+.music-test .mt-foot { color: #90a7bf; font-size: 12px; line-height: 1.7; margin: 20px 0 0; }
+@media (max-width: 540px) {
+  .music-test .mt-sections { grid-template-columns: 1fr; }
+  .music-test .mt-primary { width: 100%; }
+  .music-test .mt-specs { gap: 6px; }
+  .music-test .mt-specs span { padding: 8px 10px; }
+}

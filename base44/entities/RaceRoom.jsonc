@@ -1,0 +1,48 @@
+{
+  "name": "RaceRoom",
+  "type": "object",
+  "properties": {
+    "track": {
+      "type": "integer",
+      "description": "Campaign track number whose online race this is, 1 to 15"
+    },
+    "user_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The signed-in users racing on the track right now"
+    },
+    "seen": {
+      "type": "integer",
+      "description": "When the race last confirmed who is in it, in milliseconds since 1970; a list not confirmed for a few minutes is out of date"
+    }
+  },
+  "required": [
+    "track",
+    "user_ids",
+    "seen"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

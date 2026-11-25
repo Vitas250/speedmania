@@ -1,0 +1,25 @@
+/* The campaign's Play button, and the main menu's Campaign button once every track has a medal: its own box is the slanted shape, so clipping to it masks the flag exactly to the button. */
+.sm-menu-btn[data-flag] {
+  position: relative;
+  overflow: hidden;
+}
+.sm-menu-btn[data-flag] > span,
+.sm-menu-btn[data-flag] > .sm-coin {
+  position: relative;
+  z-index: 1;
+}
+/* The right 50% of the button, running past its top, bottom and right edges; upright like the label.
+   Its left 40% fades in from nothing, so the flag has no hard left edge. */
+.sm-play-flag {
+  position: absolute;
+  left: 50%;
+  top: -25%;
+  width: 58%;
+  height: 150%;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 40%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 40%);
+  transform: skewX(calc(var(--slant) * -1));
+  fill: #ffffff;
+  opacity: 0.25;
+  pointer-events: none;
+}
