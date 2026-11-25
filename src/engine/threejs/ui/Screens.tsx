@@ -66,10 +66,11 @@ export function MainMenu(props: ScreenProps) {
           art={medal ? <PlayFlag /> : undefined}
           onClick={() => actions.go("tracks")}
         >
-          {facts.account.state === "offline" ? "Campaign offline" : "Campaign"}
+          {facts.account.state === "offline" && !offline ? "Campaign offline" : "Campaign"}
         </MenuButton>
+        {/* Offline there are no servers to join: the button stays in line, disabled. */}
         {MULTIPLAYER_OPEN && (
-          <MenuButton badge={<OnlinePill facts={facts} />} onClick={() => actions.go("multiplayer")}>
+          <MenuButton badge={<OnlinePill facts={facts} />} onClick={offline ? undefined : () => actions.go("multiplayer")}>
             Multiplayer
           </MenuButton>
         )}

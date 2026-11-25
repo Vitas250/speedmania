@@ -90,7 +90,7 @@ function ServerCard({ id, facts, actions, first }: ScreenProps & { id: ServerId;
           <strong>{`${status ? status.players : "-"} / ${status?.max ?? SERVER_MAX}`}</strong>
         </span>
         <MenuButton first={first} onClick={open ? () => actions.joinServer(id) : undefined} art={<PlayFlag />}>
-          {offline ? "Offline" : full ? "Full" : joining ? "Joining" : "Join"}
+          {full ? "Full" : joining ? "Joining" : "Join"}
         </MenuButton>
       </div>
     </article>

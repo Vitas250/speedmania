@@ -6,6 +6,7 @@ import ProfileDelete from "./ProfileDelete.tsx";
 import SignOut from "./SignOut.tsx";
 import UsernameChange, { PROBLEMS } from "./UsernameChange.tsx";
 import type { Account, NameProblem } from "../game/account.ts";
+import { offline } from "../game/online.ts";
 
 const LABELS: Record<Account["state"], [name: string, note: string]> = {
   signedOut: ["Signed out", "Sign in to race"],
@@ -147,8 +148,8 @@ export function AccountField({ facts, actions }: ScreenProps) {
         </div>
       )}
       {state === "ready" && <CountryField facts={facts} actions={actions} />}
-      {/* Under a dividing line: sign out, then delete. */}
-      {state !== "signedOut" && state !== "checking" && (
+      {/* Under a dividing line: sign out, then delete. Offline nobody is signed in, so neither shows. */}
+      {!offline && state !== "signedOut" && state !== "checking" && (
         <div className="sm-row sm-divided">
           <SignOut facts={facts} actions={actions} />
           {state === "ready" && <ProfileDelete facts={facts} actions={actions} />}
