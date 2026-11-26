@@ -1,5 +1,7 @@
 import { DECK, type Track, type TrackPoint } from "./track.ts";
-import { clearSideWalls, followWall, hitWall, type WallTurn } from "./walls.ts";
+import { clearSideWalls, followWall, hitWall, rubWall, sideWallAt, type WallTurn } from "./walls.ts";
+/** A car that touched a side wall goes on rubbing along it while its footprint is within this many metres of it. */
+const WALL_REACH = 0.1;
 
 /** The car drives in steps of this many seconds, in the game and under the test bot alike, whatever the frame rate. */
 export const STEP = 1 / 60;
@@ -157,7 +159,10 @@ export function stepCar(body: CarBody, track: Track, dt: number, steer: number, 
     const top = body.boost > 0 ? (body.surge ? SUPER_TOP : BOOST_TOP) : TOP;
     // The engine drives the car up to its top speed and never holds it back: speed gained on a Turbo pad
     // stays once the boost runs out, until the driver eases off, brakes, turns hard or hits something.
-    if (accel > 0 && !dead) forward += accel * (body.boost > 0 ? (body.surge ? 95 : 70) : 46) * (slick ? 0.3 : 1) * Math.max(0, 1 - forward / top) * dt;
+    // Rubbing a wall, the tyres scrub and drive at half strength: with the scrape's drag (see walls.ts), a car sliding along a
+    // wall slows down above about 120 km/h, and below that still gathers speed gently, so it can always drive off along it.
+    const scrub = body.touching ? 0.5 : 1;
+    if (accel > 0 && !dead) forward += accel * (body.boost > 0 ? (body.surge ? 95 : 70) : 46) * (slick ? 0.3 : 1) * scrub * Math.max(0, 1 - forward / top) * dt;
     else forward -= forward * (slick ? 0.08 : dead ? 0.1 : 0.35) * dt;
     const brakes = slick ? 0.2 : 1;
     if (brake > 0 && (forward > 1 || !dead)) forward = forward > 1 ? forward - 70 * brakes * brake * dt : Math.max(forward - 26 * brakes * brake * dt, -22);
@@ -221,6 +226,15 @@ export function stepCar(body: CarBody, track: Track, dt: number, steer: number, 
     body.faceZ = nz;
     report.crash = Math.max(report.crash, hitWall(body, nx, nz, dt));
   };
+  /** Moves the car straight onto a side wall it stands this far off, along the wall's face. */
+  const onto = (nx: number, nz: number, gap: number) => {
+    body.x -= nx * gap;
+    body.z -= nz * gap;
+    const spot = track.locate(body.x, body.z, body.s);
+    body.s = spot.s;
+    body.lat = spot.lat;
+    track.at(body.s, frame);
+  };
   const face = clearSideWalls(body, track, CAR_HALF_WIDTH, CAR_HALF_LENGTH);
   if (face) {
     const spot = track.locate(body.x, body.z, body.s);
@@ -229,11 +243,29 @@ export function stepCar(body: CarBody, track: Track, dt: number, steer: number, 
     track.at(body.s, frame);
     hit(face.nx, face.nz);
     report.wall = true;
-  } else if (body.touching && body.vx * body.faceX + body.vz * body.faceZ < 0) {
-    // Still against the wall it touched on the last step and moving on into it: the wall goes on holding it, step after step,
-    // rather than letting it in a hair before stopping it again, which makes a car sliding along it judder.
-    hit(body.faceX, body.faceZ);
-    report.wall = true;
+  } else if (body.touching) {
+    // Still right up against the side wall it touched on the last step: it is rubbing along it, and the rub goes on step after
+    // step, rather than only on the steps it digs in, which makes a sliding car judder. A car not moving off the wall stays on it:
+    // as its nose eases round, it turns about the point it touches the wall with, as a real one does, and the wall holds it there.
+    // Only a wall the footprint is actually at counts: once the car is off it, it is free.
+    const near = sideWallAt(body, track, CAR_HALF_WIDTH, CAR_HALF_LENGTH, WALL_REACH);
+    if (near) {
+      const toward = body.vx * near.nx + body.vz * near.nz;
+      if (toward <= 0 && near.gap > 0) onto(near.nx, near.nz, near.gap);
+      if (toward < 0) hit(near.nx, near.nz);
+      else {
+        touching = true;
+        body.faceX = near.nx;
+        body.faceZ = near.nz;
+        rubWall(body, near.nx, near.nz, dt);
+      }
+      report.wall = true;
+    }
+  }
+  if (face && body.vx * body.faceX + body.vz * body.faceZ <= 0) {
+    // The same for a car that dug into the wall this step: its nose easing round leaves it on the wall, not a hair off it.
+    const on = sideWallAt(body, track, CAR_HALF_WIDTH, CAR_HALF_LENGTH, WALL_REACH);
+    if (on && on.gap > 0) onto(on.nx, on.nz, on.gap);
   }
   const turned = body.yaw - frame.heading;
   // The footprint's reach across the road and along it.

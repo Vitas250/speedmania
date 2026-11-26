@@ -40,7 +40,7 @@ const WALL_SLIDE = 0.55,
 /**
  * Scraping costs speed: while the car presses on a wall, its slide along it fades by this share a second. At racing speed that
  * beats the engine, so a car rubbing a wall always slows down (on a banked turn too, where the bank leans it onto the inner
- * wall); full throttle against a wall settles at about 175 km/h.
+ * wall); with the tyres scrubbing (see physics.ts), full throttle against a wall settles at about 120 km/h.
  */
 const SCRAPE_DRAG = 0.45;
 
@@ -95,17 +95,7 @@ export function hitWall(car: Hit, nx: number, nz: number, dt: number) {
       car.x -= grip * wx * dt;
       car.z -= grip * wz * dt;
     }
-    // Rubbing along the wall costs speed, whether the car drives into it or its side swings into it as it turns.
-    const drag = (car.vx * wx + car.vz * wz) * (1 - Math.exp(-SCRAPE_DRAG * dt));
-    car.vx -= drag * wx;
-    car.vz -= drag * wz;
-    // A nose pointed into the wall eases back toward parallel as the car slides, unless it is pushed in squarely enough to be held.
-    const square = -(hx * nx + hz * nz);
-    if (square > 0) {
-      const sliding = clamp(Math.abs(car.vx * wx + car.vz * wz) / ALIGN_SPEED, 0, 1),
-        loose = clamp((HOLD_SQUARE - square) / (HOLD_SQUARE - ALIGN_SQUARE), 0, 1);
-      car.yaw += off * (1 - Math.exp(-SCRAPE_ALIGN * sliding * loose * dt));
-    }
+    rubWall(car, nx, nz, dt);
     return 0;
   }
   if (into >= 0) return 0;
@@ -134,6 +124,29 @@ export function hitWall(car: Hit, nx: number, nz: number, dt: number) {
   return speed - Math.hypot(car.vx, car.vz);
 }
 
+/**
+ * A car rubbing along a wall whose face points `nx, nz`, right up against it: the rub costs speed (see SCRAPE_DRAG), and a nose
+ * pointed into the wall eases back toward parallel as the car slides, unless it is pushed in squarely enough to be held.
+ * It never stops the car moving toward the wall: only the wall itself does that (see hitWall), so the car stays on it.
+ */
+export function rubWall(car: { vx: number; vz: number; yaw: number }, nx: number, nz: number, dt: number) {
+  const wx = -nz,
+    wz = nx,
+    hx = Math.sin(car.yaw),
+    hz = Math.cos(car.yaw);
+  const drag = (car.vx * wx + car.vz * wz) * (1 - Math.exp(-SCRAPE_DRAG * dt));
+  car.vx -= drag * wx;
+  car.vz -= drag * wz;
+  const square = -(hx * nx + hz * nz);
+  if (square > 0) {
+    const way = Math.sign(hx * wx + hz * wz || car.vx * wx + car.vz * wz) || 1,
+      off = wrap(Math.atan2(way * wx, way * wz) - car.yaw),
+      sliding = clamp(Math.abs(car.vx * wx + car.vz * wz) / ALIGN_SPEED, 0, 1),
+      loose = clamp((HOLD_SQUARE - square) / (HOLD_SQUARE - ALIGN_SQUARE), 0, 1);
+    car.yaw += off * (1 - Math.exp(-SCRAPE_ALIGN * sliding * loose * dt));
+  }
+}
+
 /** Runs the rest of the last wall hit's turn of the nose. */
 export function followWall(car: { yaw: number; turn: WallTurn }, dt: number) {
   if (!car.turn.left) return;
@@ -143,6 +156,34 @@ export function followWall(car: { yaw: number; turn: WallTurn }, dt: number) {
 }
 
 const edge: TrackPoint = { x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 };
+
+/**
+ * The face of the side wall the car's footprint is right up against, within `reach` metres of it, and the gap to it, or null
+ * when every point of the footprint stands clear of both walls by more than that. Moves nothing.
+ */
+export function sideWallAt(car: { x: number; z: number; yaw: number; s: number }, track: Track, halfWidth: number, halfLength: number, reach: number) {
+  const fx = Math.sin(car.yaw),
+    fz = Math.cos(car.yaw),
+    rx = -fz,
+    rz = fx;
+  let closest = -reach,
+    side = 0,
+    at = 0;
+  for (const l of [halfLength, 0, -halfLength])
+    for (const w of [halfWidth, -halfWidth]) {
+      const spot = track.locate(car.x + fx * l + rx * w, car.z + fz * l + rz * w, car.s),
+        over = Math.abs(spot.lat) - (track.half(spot.s) - 0.05);
+      if (over >= closest) {
+        closest = over;
+        side = Math.sign(spot.lat);
+        at = spot.s;
+      }
+    }
+  if (!side) return null;
+  track.at(at, edge);
+  // `gap`: how far the footprint's nearest point stands off the wall (0 or less: touching it).
+  return { nx: side * Math.cos(edge.heading), nz: -side * Math.sin(edge.heading), gap: -closest };
+}
 
 /**
  * Keeps the car's whole footprint (its four corners and the middle of each side, each found on the road where it stands)
