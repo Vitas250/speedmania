@@ -13,6 +13,8 @@ import { frameMenu } from "./menuCamera.ts";
 import { STEP, TOP, createBody, spawnBody } from "./physics.ts";
 import { curveWallTest, findCurves, wallTest } from "./wallTest.ts";
 import { createDrive } from "./drive.ts";
+import { RAPIER_MODE } from "./rapier/mode.ts";
+import { createRapierDrive } from "./rapier/drive.ts";
 import { createContactShadows } from "./contactShadows.ts";
 import { SHADOW_REACH, aimSun } from "./sunShadow.ts";
 import { FOG_DENSITY, SKIES, createStadium } from "./scenery.ts";
@@ -285,8 +287,10 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
 
   // Simulation state
   // The car drives in fixed steps; `shown` is where a frame finds it between two of them.
+  // With the Rapier trial on (?physics=rapier), Rapier drives the car; otherwise the game's own physics, as always.
   const body = createBody(),
-    drive = createDrive(body),
+    rapierDrive = RAPIER_MODE ? createRapierDrive(body) : null,
+    drive = rapierDrive ?? createDrive(body),
     shown = drive.shown,
     recorder = createReplayRecorder();
   let mode: "menu" | "race" = "menu",
@@ -1292,6 +1296,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     debug: {
       state: () => ({
         phase,
+        physics: rapierDrive?.rapierOn(track) ? "rapier" : "game",
         trackId: def.id,
         trackS: Math.round(body.s),
         speed: Math.round(Math.hypot(body.vx, body.vz)),

@@ -1,0 +1,103 @@
+import type * as THREE from "three";
+import { CAP_TOP } from "../borders.ts";
+import { GROUND_Y } from "../grass.ts";
+import { gridSweep } from "../roadSweep.ts";
+import { DECK, SKIRT, WALL, type Track } from "../track.ts";
+
+/** A triangle mesh for a Rapier collider: its corners and the corner numbers of each triangle; `drivable` when wheels stand on it. */
+export interface Mesh {
+  vertices: Float32Array;
+  indices: Uint32Array;
+  drivable: boolean;
+}
+
+/** How high the walls across the two ends of the road stand, in metres. */
+const END_WALL_HIGH = 3;
+
+const toMesh = (geometry: THREE.BufferGeometry, drivable: boolean): Mesh => {
+  const indices = new Uint32Array(geometry.getIndex()!.array);
+  const mesh = {
+    vertices: new Float32Array(geometry.getAttribute("position").array),
+    indices,
+    drivable,
+  };
+  geometry.dispose();
+  return mesh;
+};
+
+/**
+ * The solid shapes of a track, built the same way as the track the player sees (gridSweep, the road as built), so they
+ * line up with it exactly:
+ * - the road surface from wall to wall, ramps included, at the height the car drives on;
+ * - each side wall: its face toward the road up to the top of its cap, the cap, and its outer face down to its foot;
+ * - the walls across the two ends of the road.
+ */
+export function trackMeshes(track: Track): Mesh[] {
+  const whole = [{ s0: 0, s1: track.roadEnd }];
+  // The road, as one sheet across its full width; on a ramp it is the ramp's surface.
+  const road = gridSweep(track, whole, (s) => {
+    const W = track.half(s),
+      h = track.rampHeight(s);
+    return [
+      [
+        [-W, h],
+        [-W / 2, h],
+        [0, h],
+        [W / 2, h],
+        [W, h],
+      ],
+    ];
+  });
+  // The side walls, as the borders are drawn: up the face, across the cap and down the outside to the foot.
+  const under = (s: number) => (track.special(s) || (track.def.bridge && s >= track.def.bridge.s0 && s <= track.def.bridge.s1) ? -DECK : -SKIRT);
+  const walls = gridSweep(track, whole, (s) => {
+    const W = track.half(s),
+      low = under(s);
+    return [
+      [
+        [-W - WALL, low],
+        [-W - WALL, CAP_TOP],
+        [-W, CAP_TOP],
+        [-W, 0],
+      ],
+      [
+        [W, 0],
+        [W, CAP_TOP],
+        [W + WALL, CAP_TOP],
+        [W + WALL, low],
+      ],
+    ];
+  });
+  // The end walls: a sheet across the road at each end, from below the road to well above the car.
+  const ends = gridSweep(
+    track,
+    [
+      { s0: track.startWall - 0.02, s1: track.startWall },
+      { s0: track.endWall, s1: track.endWall + 0.02 },
+    ],
+    (s) => {
+      const W = track.half(s) + WALL;
+      return [
+        [
+          [-W, -1],
+          [-W, END_WALL_HIGH],
+        ],
+        [
+          [-W, END_WALL_HIGH],
+          [W, END_WALL_HIGH],
+        ],
+        [
+          [W, END_WALL_HIGH],
+          [W, -1],
+        ],
+      ];
+    },
+    { clamp: true },
+  );
+  // The wheels stand on the road; the walls only push the car's body back. A tyre pressed against a wall's face does not
+  // climb it.
+  return [toMesh(road, true), toMesh(walls, false), toMesh(ends, false)];
+}
+
+/** The grass all around the track: its top is the grass the player sees. */
+export const GRASS_TOP = GROUND_Y;

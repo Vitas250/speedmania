@@ -1,0 +1,100 @@
+import type RAPIER_NS from "@dimforge/rapier3d-deterministic-compat";
+import { createDrive } from "../drive.ts";
+import { STEP, createReport, type CarBody, type StepReport } from "../physics.ts";
+import type { Track } from "../track.ts";
+import { buildWorld, placeCar, stepCarWorld, type CarWorld } from "./car.ts";
+
+type Rapier = typeof RAPIER_NS;
+
+let loading: Promise<Rapier> | null = null;
+/** Loads Rapier once: its WebAssembly comes in its own file, fetched only when the trial is on. */
+export function loadRapier() {
+  loading ??= import("@dimforge/rapier3d-deterministic-compat").then(async (module) => {
+    const R = module.default;
+    await R.init();
+    return R;
+  });
+  return loading;
+}
+
+/**
+ * The game's drive (see drive.ts), with the car driven by Rapier instead of the game's own physics: the same steps of STEP,
+ * the same clock, the same car body for the rest of the game to read. Until Rapier has loaded, and on tracks with loops or wall
+ * rides (still the game's own physics, for now), it drives exactly as the game's own drive does.
+ */
+export function createRapierDrive(body: CarBody) {
+  const classic = createDrive(body);
+  const POSE = ["x", "y", "z", "yaw", "pitch", "roll", "s"] as const;
+  const shown = classic.shown,
+    before = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, s: 0 },
+    step = createReport(),
+    report = createReport();
+  let R: Rapier | null = null,
+    car: CarWorld | null = null,
+    placed = false,
+    steps = 0,
+    clock = 0;
+  void loadRapier().then((rapier) => void (R = rapier));
+
+  const active = (track: Track) => R !== null && !track.warped;
+  /** The car's world for this track, built when the track changes. */
+  const worldFor = (track: Track) => {
+    if (car?.track !== track) {
+      car?.free();
+      car = buildWorld(R!, track);
+      placed = false;
+    }
+    if (!placed) {
+      placeCar(car, body);
+      placed = true;
+    }
+    return car;
+  };
+
+  return {
+    shown,
+    /** Whether Rapier is driving the car on this track. */
+    rapierOn: (track: Track) => active(track),
+    clock: () => clock,
+    reset() {
+      classic.reset();
+      steps = clock = 0;
+    },
+    /** The car was put somewhere in an instant: Rapier's car goes there too, at rest. */
+    place() {
+      classic.place();
+      for (const key of POSE) before[key] = body[key];
+      placed = false;
+    },
+    advance(dt: number, track: Track, steer: number, accel: number, brake: number, pressed: boolean, each?: (from: number, start: number) => void): StepReport {
+      if (!active(track)) {
+        const result = classic.advance(dt, track, steer, accel, brake, pressed, each);
+        clock = classic.clock();
+        return result;
+      }
+      const w = worldFor(track);
+      clock += dt;
+      report.landed = report.turbo = report.wall = false;
+      report.crash = report.impact = 0;
+      for (; steps * STEP <= clock; steps++) {
+        for (const key of POSE) before[key] = body[key];
+        stepCarWorld(w, body, steer, accel, brake, step);
+        report.speed = step.speed;
+        report.rolling = step.rolling;
+        report.landed ||= step.landed;
+        report.impact = Math.max(report.impact, step.impact);
+        report.turbo ||= step.turbo;
+        report.wall ||= step.wall;
+        report.crash = Math.max(report.crash, step.crash);
+        each?.(before.s, steps * STEP);
+      }
+      const t = clock / STEP - (steps - 1);
+      for (const key of POSE) shown[key] = before[key] + (body[key] - before[key]) * t;
+      // Angles pass through ±π: shown the short way round, not spun the long way.
+      shown.yaw = before.yaw + wrap(body.yaw - before.yaw) * t;
+      return report;
+    },
+  };
+}
+
+const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
