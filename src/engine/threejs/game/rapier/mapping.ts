@@ -125,13 +125,14 @@ export function unroll(track: Track, x: number, y: number, z: number, hint: numb
 /** Turns a rotation in the built world at s into the rotation on the unrolled course (the identity off loops and wall rides). */
 export function unrollTurn(track: Track, s: number, built: THREE.Quaternion, out: THREE.Quaternion) {
   if (!track.special(s)) return out.copy(built);
-  return out.copy(builtTurn(track, s, turn).invert()).multiply(built);
+  return out.copy(built).premultiply(builtTurn(track, s, turn).invert());
 }
 
 /** Turns a rotation on the unrolled course at s into the rotation in the built world. */
 export function buildTurn(track: Track, s: number, unrolled: THREE.Quaternion, out: THREE.Quaternion) {
   if (!track.special(s)) return out.copy(unrolled);
-  return out.copy(builtTurn(track, s, turn)).multiply(unrolled);
+  // Premultiplied, so `out` may be `unrolled` itself.
+  return out.copy(unrolled).premultiply(builtTurn(track, s, turn));
 }
 
 /** Puts a point of the unrolled course in the built world. */

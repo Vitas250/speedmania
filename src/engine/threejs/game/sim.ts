@@ -34,7 +34,7 @@ import { createReplayRecorder, placeGhost, reachFinish, showsRun } from "./ghost
 import { createRecordGhosts } from "./recordGhosts.ts";
 import { createRunWatcher } from "./watchRun.ts";
 import { createFollowCamera } from "./followCamera.ts";
-import { createFrame, createTrack, type TrackPoint } from "./track.ts";
+import { WALL, createFrame, createTrack, type TrackPoint } from "./track.ts";
 import { createTrackMeshes } from "./trackMeshes.ts";
 import { setCloudQuality } from "./clouds.ts";
 import { GROUND_Y, createGrassField } from "./grass.ts";
@@ -591,8 +591,9 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     car.group.rotation.set(-shown.pitch, shown.yaw, -shown.roll, "YXZ");
     standOnTrack(car.group, shown.x, shown.y, shown.z);
     // The contact shadows lie on the road under the car, at the road's own angle there, whatever the car does in the air; under
-    // a free car, on the grass.
-    const free = body.free,
+    // a car off the road (past its walls, or free beside a loop or under a wall ride: only on the trial Rapier physics), on the grass.
+    const offRoad = (lat: number, s: number) => Math.abs(lat) > track.half(s) + WALL;
+    const free = body.free || offRoad(body.lat, shown.s),
       ground = free ? GROUND_Y : track.ground(shown.s, body.lat);
     track.at(shown.s, under);
     const tx = Math.sin(under.heading),
@@ -610,12 +611,12 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
       const { x: ox, z: oz } = tire.userData.offset as THREE.Vector3;
       const wx = shown.x + ox * cos + oz * sin,
         wz = shown.z - ox * sin + oz * cos;
-      if (free) {
+      const hit = free ? null : track.locate(wx, wz, shown.s);
+      if (!hit || offRoad(hit.lat, hit.s)) {
         tire.rotation.set(0, shown.yaw, 0, "YXZ");
         standOnTrack(tire, wx, GROUND_Y, wz);
         continue;
       }
-      const hit = track.locate(wx, wz, shown.s);
       track.at(hit.s, under);
       // The rise of a ramp counts in the road's slope there.
       const climb = under.slope + (track.rampHeight(hit.s + 0.25) - track.rampHeight(hit.s - 0.25)) * 2;

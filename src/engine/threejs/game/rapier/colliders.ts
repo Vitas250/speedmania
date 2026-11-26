@@ -11,6 +11,8 @@ export interface Mesh {
   drivable: boolean;
 }
 
+/** How many pieces the road's collision mesh has across its width. */
+const ACROSS = 16;
 /** How high the walls across the two ends of the road stand, in metres. */
 const END_WALL_HIGH = 3;
 
@@ -38,15 +40,9 @@ export function trackMeshes(track: Track): Mesh[] {
   const road = gridSweep(track, whole, (s) => {
     const W = track.half(s),
       h = track.rampHeight(s);
-    return [
-      [
-        [-W, h],
-        [-W / 2, h],
-        [0, h],
-        [W / 2, h],
-        [W, h],
-      ],
-    ];
+    // Pieces a metre or so across, not a quarter of the road: where the road twists (round a loop that shifts sideways, into a
+    // wall ride), each piece is slightly creased, and wide ones would rock the wheels from side to side as they cross them.
+    return [Array.from({ length: ACROSS + 1 }, (_, i) => [-W + (2 * W * i) / ACROSS, h])];
   });
   // The side walls, as the borders are drawn: up the face, across the cap and down the outside to the foot. The face toward the
   // road goes on down below the road too: a wall that ended at the road's surface would leave an edge there, and a car pressed
