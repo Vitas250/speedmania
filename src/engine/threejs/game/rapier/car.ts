@@ -50,9 +50,10 @@ const ANTI_ROLL = 12,
 const AIR_SPEED = 83,
   AIR_SWING = 30;
 /**
- * What meets what: the road, the grass and a raised deck's underside meet the car's body and its outline; the walls meet its
- * body (its sides meet the side walls' faces in walls.ts); the outline meets nothing else. Rapier's groups: which groups a shape is in (high 16 bits) and
- * which it meets (low 16 bits).
+ * What meets what: the road, the grass, a raised deck's underside and the scenery meet the car's body and its outline (the
+ * outline's hull and floor); the walls meet its body (its sides meet the side walls' faces in walls.ts). No car meets another:
+ * none of a car's shapes meets the car's own groups, so cars sharing a world pass through each other, as the other players'
+ * cars do on screen. Rapier's groups: which groups a shape is in (high 16 bits) and which it meets (low 16 bits).
  */
 const ROAD = 1,
   WALL = 2,
