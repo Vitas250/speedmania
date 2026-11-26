@@ -1,4 +1,5 @@
 import type RAPIER_NS from "@dimforge/rapier3d-deterministic-compat";
+import * as THREE from "three";
 import { createDrive } from "../drive.ts";
 import { STEP, createReport, type CarBody, type StepReport } from "../physics.ts";
 import type { Track } from "../track.ts";
@@ -93,11 +94,22 @@ export function createRapierDrive(body: CarBody) {
       // where it is.
       const t = before.free === body.free ? clock / STEP - (steps - 1) : 1;
       for (const key of POSE) shown[key] = before[key] + (body[key] - before[key]) * t;
-      // Angles pass through ±π: shown the short way round, not spun the long way.
-      shown.yaw = before.yaw + wrap(body.yaw - before.yaw) * t;
+      // The turn between the two steps as one rotation, the short way round: blending the three angles one by one would spin a
+      // car lying on its roof through a whole turn when its roll flips between +180° and -180°, or one standing on its tail
+      // when its heading and roll swap places.
+      from.setFromEuler(euler.set(-before.pitch, before.yaw, -before.roll, "YXZ"));
+      to.setFromEuler(euler.set(-body.pitch, body.yaw, -body.roll, "YXZ"));
+      euler.setFromQuaternion(from.slerp(to, t), "YXZ");
+      shown.pitch = -euler.x;
+      shown.roll = -euler.z;
+      // The heading runs on round and round (see car.ts): kept continuous from the last step's.
+      shown.yaw = before.yaw + wrap(euler.y - before.yaw);
       return report;
     },
   };
 }
 
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+const from = new THREE.Quaternion(),
+  to = new THREE.Quaternion(),
+  euler = new THREE.Euler();

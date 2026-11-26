@@ -59,7 +59,8 @@ const quat = new THREE.Quaternion(),
   a = new THREE.Vector3(),
   b = new THREE.Vector3(),
   c = new THREE.Vector3(),
-  where: Unrolled = { s: 0, lat: 0, x: 0, y: 0, z: 0, free: false };
+  where: Unrolled = { s: 0, lat: 0, x: 0, y: 0, z: 0, free: false },
+  here: Unrolled = { s: 0, lat: 0, x: 0, y: 0, z: 0, free: false };
 
 /**
  * Pushes the car out of the side walls for this step, before Rapier's: `chassis` with its weight's height above its origin
@@ -78,7 +79,7 @@ export function pushOffWalls(
   out.touching = false;
   out.push.set(0, 0, 0);
   // Nowhere near a wall: nothing to do (half the car's diagonal and a step's travel sideways to spare).
-  if (Math.abs(lat) < track.half(hint) - 4) return out;
+  if (Math.abs(lat) < track.half(hint) - 4 || Math.abs(lat) > track.half(hint) + WALL + 4) return out;
   const r = chassis.rotation();
   quat.set(r.x, r.y, r.z, r.w);
   inverse.copy(quat).invert();
@@ -97,16 +98,22 @@ export function pushOffWalls(
           arm.set(point.x - com.x, point.y - com.y, point.z - com.z);
           pointSpeed(chassis, arm, speed);
           ahead.copy(point).addScaledVector(speed, STEP);
+          // Which face it comes at: the wall's face toward the road from the road, its outside face from beyond the wall (off
+          // the road on the grass, say). It is pushed back out the way it came.
+          unroll(track, point.x, point.y, point.z, hint, here);
+          if (here.free) continue;
+          const wallSide = Math.sign(here.lat),
+            outside = wallSide * here.lat > track.half(here.s) + WALL / 2;
           unroll(track, ahead.x, ahead.y, ahead.z, hint, where);
           if (where.free) continue;
-          const wallSide = Math.sign(where.lat),
-            half = track.half(where.s),
-            depth = wallSide * where.lat - half;
-          // Not into the face; or past the wall altogether, on its far side; or over its top or under the road.
-          if (depth <= 0 || depth > WALL + 0.4) continue;
+          const half = track.half(where.s),
+            depth = outside ? half + WALL - wallSide * where.lat : wallSide * where.lat - half;
+          // Not into the face; or through the wall altogether; or over its top or under the road.
+          if (depth <= 0 || depth > WALL / 2 + 0.4) continue;
           const above = where.y - track.ground(where.s, where.lat);
           if (above > CAP_TOP || above < -1) continue;
-          faceNormal(track, where.s, wallSide, Math.max(0, above), normal);
+          faceNormal(track, where.s, wallSide, Math.max(0, above), outside ? WALL : 0, normal);
+          if (outside) normal.negate();
           // The push along the road's surface: the walls stand straight up while a banked road leans, and a push square to the
           // face would press the car down into the road on a bank's low side (loading its tyres, which drive it harder into the
           // wall) and lift it off the road on the high side, flinging it over the wall. Walls built square to the road would not.
@@ -192,24 +199,22 @@ function roadUp(track: Track, s: number, lat: number, out: THREE.Vector3) {
   return out;
 }
 
-/** The face of the wall on `side` at s, `above` the road: the way out of it, into the road, square to the face. */
-function faceNormal(
-  track: Track,
-  s: number,
-  side: number,
-  above: number,
-  out: THREE.Vector3,
-) {
+/**
+ * A face of the wall on `side` at s, `above` the road, `beyond` metres out from the road's edge (0 its face toward the road,
+ * WALL its outside face): square to the face, pointing toward the road.
+ */
+function faceNormal(track: Track, s: number, side: number, above: number, beyond: number, out: THREE.Vector3) {
+  const edge = (x: number) => side * (track.half(x) + beyond);
   // Along the face (the road narrows and widens, so the face is not always along the road), and up it.
-  track.place(s - 0.5, side * track.half(s - 0.5), above, a);
-  track.place(s + 0.5, side * track.half(s + 0.5), above, b);
+  track.place(s - 0.5, edge(s - 0.5), above, a);
+  track.place(s + 0.5, edge(s + 0.5), above, b);
   b.sub(a);
-  track.place(s, side * track.half(s), above, a);
-  track.place(s, side * track.half(s), above + 1, c);
+  track.place(s, edge(s), above, a);
+  track.place(s, edge(s), above + 1, c);
   c.sub(a);
   out.crossVectors(b, c).normalize();
-  // Into the road.
-  track.place(s, side * (track.half(s) - 1), above, b);
+  // Toward the road.
+  track.place(s, edge(s) - side, above, b);
   if (out.dot(b.sub(a)) < 0) out.negate();
   return out;
 }

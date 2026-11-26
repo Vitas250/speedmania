@@ -113,6 +113,8 @@ const euler = new THREE.Euler(),
   spot = new THREE.Vector3(),
   spinBefore = new THREE.Vector3(),
   wallNormal = new THREE.Vector3(),
+  ground = new THREE.Vector3(),
+  drive = new THREE.Vector3(),
   level = new THREE.Vector3(),
   corner = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
   across = new THREE.Vector3(),
@@ -309,7 +311,16 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
       most = grip * dt,
       change = Math.max(-most, Math.min(most, v - along)),
       push = (change - drag) * MASS;
-    chassis.applyImpulse({ x: forward.x * push, y: forward.y * push, z: forward.z * push }, true);
+    // Along the ground under the wheels, as tyres push, not along the car's nose: a car tipped up (its tail on a wall, half
+    // over a kerb) would otherwise be driven up into the air. Stood on its nose or tail, its wheels push it nowhere.
+    roadNormal(vehicle, wheelsDown, ground);
+    if (ground.lengthSq() > 0) {
+      ground.normalize();
+      drive.copy(forward).addScaledVector(ground, -forward.dot(ground));
+      const level = drive.length();
+      drive.multiplyScalar(level > 0.3 ? push / level : 0);
+    } else drive.copy(forward).multiplyScalar(push);
+    chassis.applyImpulse({ x: drive.x, y: drive.y, z: drive.z }, true);
     const used = Math.abs(change) / dt;
     sideGrip = Math.sqrt(Math.max(0, grip * grip - used * used));
     for (let i = 0; i < WHEELS.length; i++) vehicle.setWheelFrictionSlip(i, grip > 0 ? (GRIP * sideGrip) / grip : GRIP);
@@ -382,9 +393,11 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
       }
     }
     chassis.setAngvel({ x, y, z }, true);
-  } else airborne(w, body, velocity, speedBefore, pressed);
+  } else if (!body.touching) airborne(w, body, velocity, speedBefore, pressed);
+  // Off its wheels but lying on something (its roof, its side, standing on its tail): not flying, so neither the air brake
+  // nor the air acts on it; gravity and what it lies on turn it, as they would a real one.
   // Back on the ground, the air brake lets go, and a car rolling back onto its wheels is on them.
-  if (grounded) body.locked = false;
+  if (grounded || body.touching) body.locked = false;
   body.braking = pressed;
 
   levelSuspension(w, body, grounded ? speedBefore : 0);
