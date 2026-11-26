@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { createDrive } from "../drive.ts";
 import { STEP, createReport, type CarBody, type StepReport } from "../physics.ts";
 import type { Track } from "../track.ts";
-import { buildWorld, placeCar, stepCarWorld, type CarWorld } from "./car.ts";
+import { buildWorld, placeCar, stepCarWorld, type CarWorld, type Skid } from "./car.ts";
 
 type Rapier = typeof RAPIER_NS;
 
@@ -35,6 +35,8 @@ export function createRapierDrive(body: CarBody) {
     placed = false,
     steps = 0,
     clock = 0;
+  /** The tyres' marks for each step since they were last taken (see takeSkids). */
+  let skids: Skid[][] = [];
   void loadRapier().then((rapier) => void (R = rapier));
 
   const active = (track: Track) => R !== null;
@@ -60,6 +62,12 @@ export function createRapierDrive(body: CarBody) {
     /** Whether Rapier is driving the car on this track. */
     rapierOn: (track: Track) => active(track),
     clock: () => clock,
+    /** The tyres' marks for each step since this was last asked, all four tyres each step (see skidMarks.ts). */
+    takeSkids() {
+      const taken = skids;
+      skids = [];
+      return taken;
+    },
     reset() {
       classic.reset();
       steps = clock = 0;
@@ -84,6 +92,7 @@ export function createRapierDrive(body: CarBody) {
         for (const key of POSE) before[key] = body[key];
         before.free = body.free;
         stepCarWorld(w, body, steer, accel, brake, step, pressed);
+        skids.push(w.skids.map((skid) => ({ ...skid })));
         report.speed = step.speed;
         report.rolling = step.rolling;
         report.landed ||= step.landed;

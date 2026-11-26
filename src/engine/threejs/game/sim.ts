@@ -16,6 +16,7 @@ import { createDrive } from "./drive.ts";
 import { RAPIER_MODE } from "./rapier/mode.ts";
 import { createRapierDrive } from "./rapier/drive.ts";
 import { createContactShadows } from "./contactShadows.ts";
+import { createSkidMarks } from "./skidMarks.ts";
 import { SHADOW_REACH, aimSun } from "./sunShadow.ts";
 import { FOG_DENSITY, SKIES, createStadium } from "./scenery.ts";
 import {
@@ -270,6 +271,9 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
   ghost.group.traverse((object) => (object.castShadow = false));
   ghost.group.visible = false;
   scene.add(car.group, mirror.group, ghost.group);
+  // The tyres' marks where they slide (the trial Rapier physics knows each tyre's slide; the game's own physics leaves none).
+  const skidMarks = runtime.own(createSkidMarks());
+  scene.add(skidMarks.mesh);
   // The in-game records panel: other players' runs, fetched when picked or watched; their ghosts race with the player,
   // and a watched run drives the full car in its player's colours.
   const picked = createRecordGhosts(scene, wheelGeometry, environment.texture, hud, save, ghostPicks, () => selected, () => Boolean(multi.server));
@@ -513,6 +517,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     release(stadium.sky);
     def = trackDef(selected);
     track = createTrack(def);
+    skidMarks.clear();
     stadium = createStadium(track, save.settings.quality, renderer);
     roadEnv.dispose();
     roadEnv = createRoadEnvironment(renderer, def.sky);
@@ -633,6 +638,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
   function spawnAt(s: number) {
     spawnBody(body, track, s);
     drive.place();
+    skidMarks.lift();
     driveView.yaw = body.yaw;
     driveView.y = body.y;
     jolt = 0;
@@ -700,6 +706,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     spectating = false;
     showOwnCar(true);
     camera.up.set(0, 1, 0);
+    skidMarks.clear();
     spawnAt(track.startS);
     drive.reset();
     recorder.start(car.group);
@@ -1000,6 +1007,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
   /** Drives the car through the frame, then lets the sounds and the wheels follow. */
   function step(dt: number, steer: number, accel: number, brake: number, pressed: boolean) {
     const report = drive.advance(dt, track, steer, accel, brake, pressed, crossLines);
+    if (rapierDrive) skidMarks.add(rapierDrive.takeSkids());
     if (report.turbo) audio.turbo(body.surge ? 2 : 1);
     // Landings and hits share one thump, at most one per impact: scraping on along a wall costs no speed, so plays nothing,
     // and a short pause keeps a hit and the landing that follows it from stacking up.
