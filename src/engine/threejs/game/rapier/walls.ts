@@ -1,7 +1,8 @@
 import type { RigidBody } from "@dimforge/rapier3d-deterministic-compat";
 import * as THREE from "three";
 import { CAP_TOP } from "../borders.ts";
-import { CAR_HALF_LENGTH, CAR_HALF_WIDTH, STEP } from "../physics.ts";
+import { STEP } from "../physics.ts";
+import { carSidePoints } from "../carShape.ts";
 import { WALL, type Track } from "../track.ts";
 import { wallFoot } from "./colliders.ts";
 import { unroll, type Unrolled } from "./mapping.ts";
@@ -26,19 +27,13 @@ const BOUNCE_FROM = 2;
 /** Rounds of pushes, each on every point, so pushes at the car's two ends settle together. */
 const ROUNDS = 4;
 /**
- * The points down each side of the car that meet a wall, in its own frame: its footprint's edges (the game's own physics keeps
- * the same footprint out of the walls), low down at the height of its weight, and up at its tyres' tops: on a banked turn the
- * car leans with the road and the walls stand straight up, so the top of the car meets the wall on the low side first.
+ * The points down the car's sides that meet a wall, in its own frame (carShape.ts): its side as one straight line at its widest,
+ * the rear tyres' outer faces, along its tyres, at its weight's height and its tyres' tops; and its nose and wing past them.
+ * Each side's, the right's first; y up from the bottom of the wheels.
  */
-const ALONG = [
-    CAR_HALF_LENGTH,
-    CAR_HALF_LENGTH / 2,
-    0,
-    -CAR_HALF_LENGTH / 2,
-    -CAR_HALF_LENGTH,
-  ],
-  /** Heights above the car's weight, in metres: the weight itself, and its tyres' tops. */
-  HIGH = [0, 0.75];
+const SIDES = [1, -1].map((side) =>
+  carSidePoints().map(([x, y, z]) => [side * x, y, z] as const),
+);
 
 export interface WallContact {
   /** Whether a wall pushed the car this step, and the way it pushed it (summed, not normalised). */
@@ -60,19 +55,39 @@ const quat = new THREE.Quaternion(),
   a = new THREE.Vector3(),
   b = new THREE.Vector3(),
   c = new THREE.Vector3(),
-  where: Unrolled = { s: 0, lat: 0, x: 0, y: 0, z: 0, free: false, sectionS: NaN, sectionLat: NaN, sectionAbove: NaN },
-  here: Unrolled = { s: 0, lat: 0, x: 0, y: 0, z: 0, free: false, sectionS: NaN, sectionLat: NaN, sectionAbove: NaN },
+  where: Unrolled = {
+    s: 0,
+    lat: 0,
+    x: 0,
+    y: 0,
+    z: 0,
+    free: false,
+    sectionS: NaN,
+    sectionLat: NaN,
+    sectionAbove: NaN,
+  },
+  here: Unrolled = {
+    s: 0,
+    lat: 0,
+    x: 0,
+    y: 0,
+    z: 0,
+    free: false,
+    sectionS: NaN,
+    sectionLat: NaN,
+    sectionAbove: NaN,
+  },
   now = { s: 0, lat: 0, above: 0 },
   then = { s: 0, lat: 0, above: 0 };
 
 /**
- * Pushes the car out of the side walls for this step, before Rapier's: `chassis` with its weight's height above its origin
- * `weight`, its mass and its turning inertia about its own axes. `hint` is its distance along the course a moment ago.
+ * Pushes the car out of the side walls for this step, before Rapier's: `chassis` with its origin `ride` above the bottom of
+ * its wheels, its mass and its turning inertia about its own axes. `hint` is its distance along the course a moment ago.
  */
 export function pushOffWalls(
   track: Track,
   chassis: RigidBody,
-  weight: number,
+  ride: number,
   mass: number,
   inertia: { x: number; y: number; z: number },
   hint: number,
@@ -83,78 +98,97 @@ export function pushOffWalls(
   out.push.set(0, 0, 0);
   // Nowhere near a wall: nothing to do (half the car's diagonal and a step's travel sideways to spare).
   // Off the flat course (lat NaN: beside a loop or under a wall ride), each point finds its own way.
-  if (Math.abs(lat) < track.half(hint) - 4 || Math.abs(lat) > track.half(hint) + WALL + 4) return out;
+  if (
+    Math.abs(lat) < track.half(hint) - 4 ||
+    Math.abs(lat) > track.half(hint) + WALL + 4
+  )
+    return out;
   const r = chassis.rotation();
   quat.set(r.x, r.y, r.z, r.w);
   inverse.copy(quat).invert();
   const coming = new Map<number, number>();
   for (let round = 0; round < ROUNDS; round++)
-    for (const side of [-1, 1])
-      for (let h = 0; h < HIGH.length; h++)
-        for (let i = 0; i < ALONG.length; i++) {
-          const key = side * 100 + h * 10 + i;
-          const p = chassis.translation(),
-            com = chassis.worldCom();
-          point
-            .copy(local.set(side * CAR_HALF_WIDTH, weight + HIGH[h], ALONG[i]))
-            .applyQuaternion(quat)
-            .add(arm.set(p.x, p.y, p.z));
-          arm.set(point.x - com.x, point.y - com.y, point.z - com.z);
-          pointSpeed(chassis, arm, speed);
-          ahead.copy(point).addScaledVector(speed, STEP);
-          // Which face it comes at: the wall's face toward the road from the road, its outside face from beyond the wall (off
-          // the road on the grass, say). It is pushed back out the way it came.
-          if (!read(track, point, hint, here, now)) continue;
-          const wallSide = Math.sign(now.lat),
-            outside = wallSide * now.lat > track.half(now.s) + WALL / 2;
-          if (!read(track, ahead, hint, where, then)) continue;
-          const half = track.half(then.s),
-            depth = outside ? half + WALL - wallSide * then.lat : wallSide * then.lat - half;
-          // Not into the face; or through the wall altogether; or over its top or under its foot. Seen from the road the face
-          // runs up from the road; from outside, from its foot (on a banked turn's high side it stands tall; under raised road,
-          // a loop's, a wall ride's or the bridge's, it ends at the deck's underside).
-          if (depth <= 0 || depth > WALL / 2 + 0.4) continue;
-          const foot = outside ? wallFoot(track, then.s) : -1;
-          if (then.above > CAP_TOP || then.above < foot) continue;
-          faceNormal(track, then.s, wallSide, Math.min(CAP_TOP, Math.max(0, then.above)), outside ? WALL : 0, normal);
-          if (outside) normal.negate();
-          // The push along the road's surface: the walls stand straight up while a banked road leans, and a push square to the
-          // face would press the car down into the road on a bank's low side (loading its tyres, which drive it harder into the
-          // wall) and lift it off the road on the high side, flinging it over the wall. Walls built square to the road would not.
-          // From outside, on the level grass, along the ground; beside a loop or wall ride, along its section.
-          if (outside && !track.special(then.s)) lift.set(0, 1, 0);
-          else roadUp(track, then.s, then.lat, lift);
-          normal.addScaledVector(lift, -normal.dot(lift)).normalize();
-          // How fast it came at the face, the first time round: a fast hit gets a little of it back.
-          let into = coming.get(key);
-          if (into === undefined) coming.set(key, (into = speed.dot(normal)));
-          // Enough push to end the step on the face, and the bounce.
-          const give =
-            (depth / STEP + (into < -BOUNCE_FROM ? -BOUNCE * into : 0)) *
-            massAt(arm, normal, mass, inertia);
-          chassis.applyImpulseAtPoint(
-            { x: normal.x * give, y: normal.y * give, z: normal.z * give },
-            point,
-            true,
-          );
-          out.touching = true;
-          out.push.addScaledVector(normal, give);
-          // The face's drag on the point sliding along it, as much as its push can carry.
-          pointSpeed(chassis, arm, speed);
-          slide.copy(speed).addScaledVector(normal, -speed.dot(normal));
-          const sliding = slide.length();
-          if (sliding < 1e-4) continue;
-          slide.multiplyScalar(1 / sliding);
-          const drag = Math.min(
-            DRAG * give,
-            sliding * massAt(arm, slide, mass, inertia),
-          );
-          chassis.applyImpulseAtPoint(
-            { x: -slide.x * drag, y: -slide.y * drag, z: -slide.z * drag },
-            point,
-            true,
-          );
-        }
+    for (let side = 0; side < SIDES.length; side++)
+      for (let i = 0; i < SIDES[side].length; i++) {
+        const key = side * 1000 + i;
+        const [x, y, z] = SIDES[side][i];
+        const p = chassis.translation(),
+          com = chassis.worldCom();
+        point
+          .copy(local.set(x, y - ride, z))
+          .applyQuaternion(quat)
+          .add(arm.set(p.x, p.y, p.z));
+        arm.set(point.x - com.x, point.y - com.y, point.z - com.z);
+        pointSpeed(chassis, arm, speed);
+        ahead.copy(point).addScaledVector(speed, STEP);
+        // Which face it comes at: the wall's face toward the road from the road, its outside face from beyond the wall (off
+        // the road on the grass, say). It is pushed back out the way it came.
+        if (!read(track, point, hint, here, now)) continue;
+        const wallSide = Math.sign(now.lat),
+          outside = wallSide * now.lat > track.half(now.s) + WALL / 2;
+        if (!read(track, ahead, hint, where, then)) continue;
+        const half = track.half(then.s),
+          depth = outside
+            ? half + WALL - wallSide * then.lat
+            : wallSide * then.lat - half;
+        // Not into the face; or through the wall altogether; or over its top or under its foot. Seen from the road the face
+        // runs up from the road; from outside, from its foot (on a banked turn's high side it stands tall; under raised road,
+        // a loop's, a wall ride's or the bridge's, it ends at the deck's underside).
+        if (depth <= 0 || depth > WALL / 2 + 0.4) continue;
+        const foot = outside ? wallFoot(track, then.s) : -1;
+        // Coming down onto the wall's top from above it is landing on its cap: Rapier's mesh of the wall takes that.
+        if (then.above > CAP_TOP || then.above < foot || now.above > CAP_TOP)
+          continue;
+        faceNormal(
+          track,
+          then.s,
+          wallSide,
+          Math.min(CAP_TOP, Math.max(0, then.above)),
+          outside ? WALL : 0,
+          normal,
+        );
+        if (outside) normal.negate();
+        // The push along the road's surface: the walls stand straight up while a banked road leans, and a push square to the
+        // face would press the car down into the road on a bank's low side (loading its tyres, which drive it harder into the
+        // wall) and lift it off the road on the high side, flinging it over the wall. Walls built square to the road would not.
+        // From outside, from the grass, along the ground. A wall's outside that faces more down than sideways (a loop's or a
+        // wall ride's, turned over with its road) is left to Rapier's meshes of it: pushed along the ground it has nothing to
+        // push with, and pushed square to it a car under it would be pressed down into the grass.
+        if (outside) lift.set(0, 1, 0);
+        else roadUp(track, then.s, then.lat, lift);
+        normal.addScaledVector(lift, -normal.dot(lift));
+        if (outside && normal.length() < 0.5) continue;
+        normal.normalize();
+        // How fast it came at the face, the first time round: a fast hit gets a little of it back.
+        let into = coming.get(key);
+        if (into === undefined) coming.set(key, (into = speed.dot(normal)));
+        // Enough push to end the step on the face, and the bounce.
+        const give =
+          (depth / STEP + (into < -BOUNCE_FROM ? -BOUNCE * into : 0)) *
+          massAt(arm, normal, mass, inertia);
+        chassis.applyImpulseAtPoint(
+          { x: normal.x * give, y: normal.y * give, z: normal.z * give },
+          point,
+          true,
+        );
+        out.touching = true;
+        out.push.addScaledVector(normal, give);
+        // The face's drag on the point sliding along it, as much as its push can carry.
+        pointSpeed(chassis, arm, speed);
+        slide.copy(speed).addScaledVector(normal, -speed.dot(normal));
+        const sliding = slide.length();
+        if (sliding < 1e-4) continue;
+        slide.multiplyScalar(1 / sliding);
+        const drag = Math.min(
+          DRAG * give,
+          sliding * massAt(arm, slide, mass, inertia),
+        );
+        chassis.applyImpulseAtPoint(
+          { x: -slide.x * drag, y: -slide.y * drag, z: -slide.z * drag },
+          point,
+          true,
+        );
+      }
   return out;
 
   /** The car's mass as a push at the arm along a direction meets it: what it takes to change that point's speed along it by 1 m/s. */
@@ -175,13 +209,35 @@ export function pushOffWalls(
   }
 }
 
-/** Where a point is against the road: on the unrolled course, or beside a loop or wall ride in its section. False: neither. */
-function read(track: Track, at: THREE.Vector3, hint: number, scratch: Unrolled, out: { s: number; lat: number; above: number }) {
+/**
+ * Where a point is against the road: on the unrolled course, or beside a loop or wall ride in its section. False: neither,
+ * or nowhere beside the walls: past either end of the road (in or behind the walls across its ends), or where its nearest
+ * part along the course is not square across from it (out on the grass round a bend, read against a stretch of road it is
+ * not beside), as the walls only stand beside the road.
+ */
+function read(
+  track: Track,
+  at: THREE.Vector3,
+  hint: number,
+  scratch: Unrolled,
+  out: { s: number; lat: number; above: number },
+) {
   unroll(track, at.x, at.y, at.z, hint, scratch);
   if (!scratch.free) {
+    // Past the walls across the road's ends (in them, or behind them): those are Rapier's.
+    if (scratch.s < track.startWall || scratch.s > track.endWall) return false;
+    if (
+      !track.special(scratch.s) &&
+      Math.abs(track.locate(scratch.x, scratch.z, scratch.s).s - scratch.s) >
+        0.5
+    )
+      return false;
     out.s = scratch.s;
     out.lat = scratch.lat;
-    out.above = scratch.y - track.ground(scratch.s, scratch.lat);
+    // Above the road itself: a ramp or a pier is a block on the road between the walls, and the walls do not rise with it.
+    out.above =
+      scratch.y -
+      (track.ground(scratch.s, scratch.lat) - track.rampHeight(scratch.s));
     return true;
   }
   if (Number.isNaN(scratch.sectionS)) return false;
@@ -225,7 +281,14 @@ function roadUp(track: Track, s: number, lat: number, out: THREE.Vector3) {
  * A face of the wall on `side` at s, `above` the road, `beyond` metres out from the road's edge (0 its face toward the road,
  * WALL its outside face): square to the face, pointing toward the road.
  */
-function faceNormal(track: Track, s: number, side: number, above: number, beyond: number, out: THREE.Vector3) {
+function faceNormal(
+  track: Track,
+  s: number,
+  side: number,
+  above: number,
+  beyond: number,
+  out: THREE.Vector3,
+) {
   const edge = (x: number) => side * (track.half(x) + beyond);
   // Along the face (the road narrows and widens, so the face is not always along the road), and up it.
   track.place(s - 0.5, edge(s - 0.5), above, a);

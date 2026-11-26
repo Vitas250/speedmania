@@ -46,6 +46,9 @@ export function createRapierDrive(body: CarBody) {
       placed = false;
     }
     if (!placed) {
+      // Put down at rest on the road (the start, a respawn), the car sits on it as it leans: level on a banked turn, its floor
+      // would be in the road on the high side.
+      if (!body.free && body.grounded && !body.roll && !body.vx && !body.vy && !body.vz) body.roll = Math.atan(track.at(body.s, spot).tanBank);
       placeCar(car, body);
       placed = true;
     }
@@ -109,6 +112,7 @@ export function createRapierDrive(body: CarBody) {
   };
 }
 
+const spot = { x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 };
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const from = new THREE.Quaternion(),
   to = new THREE.Quaternion(),

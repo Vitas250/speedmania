@@ -4,12 +4,13 @@ import { STAND, STAND_DEPTH, stepTop } from "../standStructure.ts";
 import { standSites } from "../stands.ts";
 import { GROUND_Y } from "../grass.ts";
 import { HEAD, HOOP, VAULT, hoopSites, supportSites, vaultSites } from "../structures.ts";
-import { GROUND, WALL, type Track, type TrackPoint } from "../track.ts";
+import { CAP_TOP } from "../borders.ts";
+import { GROUND, SKIRT, WALL, type Track, type TrackPoint } from "../track.ts";
 
 /**
- * The solid things round the course, for the car to meet as it meets the road: the start, checkpoint and finish arches (their
- * feet, legs, piers and band), the bridge's pillars and crossheads, the loops' towers, the half-hoops of light, the stadium
- * arches and the stands with their floodlight masts. Each is placed where the scenery draws it (scenery.ts, structures.ts,
+ * The solid things round the course, for the car to meet as it meets the road: the walls across the road's two ends, the
+ * start, checkpoint and finish arches (their feet, legs, piers and band), the bridge's pillars and crossheads, the loops'
+ * towers, the half-hoops of light, the stadium arches and the stands with their floodlight masts. Each is placed where the scenery draws it (scenery.ts, structures.ts,
  * grandstands.ts), from the same placement code, as boxes and as round tubes laid end to end.
  */
 
@@ -41,7 +42,8 @@ export function scenerySolids(track: Track): Solid[] {
   const place = new THREE.Matrix4(),
     piece = new THREE.Matrix4(),
     spin = new THREE.Quaternion(),
-    tilt = new THREE.Euler();
+    tilt = new THREE.Euler(),
+    spot = new THREE.Vector3();
   /** A box in a frame `frame` (seated at a point, turned about y): its middle and turn in that frame. */
   const box = (frame: THREE.Matrix4, x: number, y: number, z: number, hx: number, hy: number, hz: number, turn = spin.identity()) => {
     piece.compose(new THREE.Vector3(x, y, z), turn, new THREE.Vector3(1, 1, 1)).premultiply(frame);
@@ -66,6 +68,19 @@ export function scenerySolids(track: Track): Solid[] {
       });
     }
   };
+
+  // The walls across the road's two ends (endWalls.ts): a block from the face the car meets to where the road stops, as
+  // wide as the road and its side walls, from deep in the ground up to the top of the walls' caps.
+  for (const [inner, outer] of [
+    [track.startWall, 0],
+    [track.endWall, track.roadEnd],
+  ]) {
+    const middle = (inner + outer) / 2;
+    track.world(middle, point);
+    track.place(middle, 0, (CAP_TOP - SKIRT) / 2, spot);
+    const frame = seat(spot.x, spot.y, spot.z, point.heading).clone();
+    box(frame, 0, 0, 0, track.half(inner) + WALL, (CAP_TOP + SKIRT) / 2, Math.abs(inner - outer) / 2);
+  }
 
   // The arches over the start, each checkpoint and the finish.
   const sites = gateSites(track);

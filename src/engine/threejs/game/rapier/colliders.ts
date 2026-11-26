@@ -19,8 +19,6 @@ export interface Mesh {
 
 /** How many pieces the road's collision mesh has across its width. */
 const ACROSS = 16;
-/** How high the walls across the two ends of the road stand, in metres. */
-const END_WALL_HIGH = 3;
 
 const toMesh = (geometry: BufferGeometry, drivable: boolean, smooth = true): Mesh => {
   const indices = new Uint32Array(geometry.getIndex()!.array);
@@ -39,7 +37,7 @@ const toMesh = (geometry: BufferGeometry, drivable: boolean, smooth = true): Mes
  * line up with it exactly:
  * - the road surface from wall to wall, ramps included, at the height the car drives on;
  * - each side wall: its face toward the road up to the top of its cap, the cap, and its outer face down to its foot;
- * - the walls across the two ends of the road.
+ * The walls across the road's two ends are solid blocks with the scenery (scenery.ts).
  */
 export function trackMeshes(track: Track): Mesh[] {
   const whole = [{ s0: 0, s1: track.roadEnd }];
@@ -74,68 +72,31 @@ export function trackMeshes(track: Track): Mesh[] {
     ];
   });
   // The end walls: a sheet across the road at each end, from below the road to well above the car.
-  const ends = gridSweep(
+  // The wheels stand on the road; the walls only push the car's body back. A tyre pressed against a wall's face does not
+  // climb it.
+  // The car's sides meet the side walls' faces in walls.ts, against their true shape; here they are for its body alone (landing
+  // on a wall's top, lying against one on its side).
+  // The underside, across from one wall's foot to the other's, as the borders draw it: under raised road (a loop, a wall ride,
+  // a bridge) the deck's underside; elsewhere deep in the ground. Where the two meet (a bridge's ends, where the road comes
+  // down onto its embankment) it closes the embankment's face. The road is solid from below: a car under a loop's falling road
+  // or a bridge's end meets it, rather than coming up through the road onto it. Right to left: the triangles face down.
+  const underside = gridSweep(
     track,
-    [
-      { s0: track.startWall - 0.02, s1: track.startWall },
-      { s0: track.endWall, s1: track.endWall + 0.02 },
-    ],
+    whole,
     (s) => {
-      const W = track.half(s) + WALL;
+      const W = track.half(s) + WALL,
+        low = wallFoot(track, s);
       return [
         [
-          [-W, -1],
-          [-W, END_WALL_HIGH],
-        ],
-        [
-          [-W, END_WALL_HIGH],
-          [W, END_WALL_HIGH],
-        ],
-        [
-          [W, END_WALL_HIGH],
-          [W, -1],
+          [W, low],
+          [0, low],
+          [-W, low],
         ],
       ];
     },
     { clamp: true },
   );
-  // The wheels stand on the road; the walls only push the car's body back. A tyre pressed against a wall's face does not
-  // climb it.
-  // The car's sides meet the side walls' faces in walls.ts, against their true shape; here they are for its body alone (landing
-  // on a wall's top, lying against one on its side).
-  // Under raised road (a loop, a wall ride, a bridge), its deck's underside, facing down: the road is solid from below too. A car
-  // under a loop's rising road meets the deck's underside, rather than coming up through the road onto it.
-  const raised: { s0: number; s1: number }[] = [];
-  let from = -1;
-  const lifted = (s: number) => wallFoot(track, s) === -DECK;
-  for (let s = 0; s <= track.roadEnd; s += 1) {
-    if (lifted(s) && from < 0) from = Math.max(0, s - 1);
-    if (!lifted(s) && from >= 0) {
-      raised.push({ s0: from, s1: s });
-      from = -1;
-    }
-  }
-  if (from >= 0) raised.push({ s0: from, s1: track.roadEnd });
-  const meshes = [toMesh(road, true), toMesh(walls, false), toMesh(ends, false)];
-  if (raised.length) {
-    const underside = gridSweep(
-      track,
-      raised,
-      (s) => {
-        const W = track.half(s) + WALL;
-        // Right to left: the triangles face down.
-        return [
-          [
-            [W, -DECK],
-            [0, -DECK],
-            [-W, -DECK],
-          ],
-        ];
-      },
-      { clamp: true },
-    );
-    meshes.push({ ...toMesh(underside, false), underside: true });
-  }
+  const meshes = [toMesh(road, true), toMesh(walls, false), { ...toMesh(underside, false), underside: true }];
   return meshes;
 }
 

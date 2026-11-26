@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { CAR_WHEELS } from "./carShape.ts";
 import { buildBody } from "./carBody.ts";
 import { buildSuspension } from "./carHubs.ts";
 import { metallicPaint } from "./carPaint.ts";
@@ -236,13 +237,10 @@ export function createGhostMaterials(): CarMaterials {
 /** The radius the wheels are shown rolling at, in metres. */
 export const WHEEL_RADIUS = 0.44;
 
-const FRONT_AXLE = 1.5,
-  REAR_AXLE = -1.45,
-  // Each wheel sits in by the body's fixed narrowing, so the gaps to the body stay as they were.
-  FRONT_TRACK = 0.98 - NARROW,
-  REAR_TRACK = 1.0 - NARROW,
-  /** Where the rear arms leave the rear section: in with its side. */
-  REAR_ARM_X = 0.5 - NARROW;
+// Each wheel sits in by the body's fixed narrowing, so the gaps to the body stay as they were (carShape.ts).
+const [FRONT, REAR] = CAR_WHEELS;
+/** Where the rear arms leave the rear section: in with its side. */
+const REAR_ARM_X = 0.5 - NARROW;
 
 /** Open-wheel time-attack car. Forward is +Z, wheels rest on y = 0. */
 export function buildCar(m: CarMaterials, wheelGeometry: WheelGeometry) {
@@ -263,8 +261,8 @@ export function buildCar(m: CarMaterials, wheelGeometry: WheelGeometry) {
     spokes: THREE.Object3D[] = [],
     blurs: THREE.Object3D[] = [];
   for (const [z, track, radius, half, front] of [
-    [FRONT_AXLE, FRONT_TRACK, 0.42, 0.21, 1],
-    [REAR_AXLE, REAR_TRACK, 0.46, 0.25, 0],
+    [FRONT.z, FRONT.track, FRONT.radius, FRONT.half, 1],
+    [REAR.z, REAR.track, REAR.radius, REAR.half, 0],
   ]) {
     for (const side of [-1, 1]) {
       const pivot = new THREE.Group();

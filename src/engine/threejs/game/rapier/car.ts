@@ -5,6 +5,7 @@ import { BOOST_TOP, CAR_HALF_LENGTH, CAR_HALF_WIDTH, GRAVITY, STEP, SUPER_TOP, T
 import type { Track } from "../track.ts";
 import { GRASS_TOP, trackMeshes } from "./colliders.ts";
 import { scenerySolids } from "./scenery.ts";
+import { CAR_FLOOR, CAR_HULL } from "../carShape.ts";
 import { build, buildTurn, unroll, unrollTurn, type Unrolled } from "./mapping.ts";
 import { pushOffWalls, type WallContact } from "./walls.ts";
 
@@ -83,12 +84,6 @@ const LEVEL_MOST = 20,
   /** How much of the squeeze the springs' stiffness says a load gives them they take in Rapier, measured: about half. */
   SPRING_SHARE = 0.55;
 /**
- * The car's outline, for the road and the grass to stop it on its roof or its side: out over its tyres, and from just above
- * where its body would meet the road on its wheels up to the top of its rear wing. Half its width and length, in metres, and
- * the heights of its bottom and top above the bottom of its wheels.
- */
-const OUTLINE = { x: 1.22, z: 2.3, low: 0.46, high: 1.03 };
-/**
  * The arcade steering (the car turns at the steering's rate, held by its tyres; a wall swings its nose along itself and cannot
  * roll it) fades in between these speeds, in m/s. Below, the car is the physics' alone: its tyres steer it and hold it, and
  * gravity turns it, as a real car stopped on a wall ride's face against its barrier topples off its nose or tail.
@@ -156,7 +151,10 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
   for (const mesh of trackMeshes(track)) {
     const collider = world.createCollider(
       R.ColliderDesc.trimesh(mesh.vertices, mesh.indices, mesh.smooth ? R.TriMeshFlags.FIX_INTERNAL_EDGES : undefined)
-        .setFriction(0.9)
+        // A deck's underside holds nothing by its grip: a car driven in under one where it comes down low is squeezed between
+        // it and the ground, as hard as its springs push it up, and any grip there would hold it fast. Slick, the deck's
+        // slope pushes it back out, and it reverses away.
+        .setFriction(mesh.underside ? 0 : 0.9)
         .setCollisionGroups(mesh.drivable || mesh.underside ? GROUPS.road : GROUPS.wall),
       ground,
     );
@@ -202,13 +200,28 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
   // own physics keeps out of the walls), stops them at a wall as the body is stopped. It meets the walls only, never the road,
   // so it can sit at the height of the car's weight: a wall's push then goes through the weight and cannot lever the car over,
   // however hard it scrapes along it.
-  // The car's whole outline, roof, wing and tyres, meeting only the road and the grass: a car that lands on its roof or its
-  // side lies on them, rather than sinking into the road down to its body's box.
+  // The car's whole outline as drawn (carShape.ts): low over its nose and front tyres, up to its roll hoop and rear wing. It
+  // meets the road, the grass, a deck's underside and the scenery: a car that lands on its roof or its side lies on them,
+  // rather than sinking into the road down to its body's box, and a car under a low deck meets it where it is seen to.
   world.createCollider(
-    R.ColliderDesc.cuboid(OUTLINE.x, (OUTLINE.high - OUTLINE.low) / 2, OUTLINE.z)
-      .setTranslation(0, (OUTLINE.high + OUTLINE.low) / 2 - RIDE, 0)
+    R.ColliderDesc.convexHull(new Float32Array(CAR_HULL.flatMap(([x, y, z]) => [x, y - RIDE, z])))!
       .setDensity(0)
+      // Bodywork scraping on concrete: its own friction, not averaged up toward the road's grip.
       .setFriction(0.4)
+      .setFrictionCombineRule(R.CoefficientCombineRule.Min)
+      .setRestitution(0.05)
+      .setCollisionGroups(GROUPS.outline),
+    chassis,
+  );
+  // The car's floor as drawn (carShape.ts), meeting what the outline meets: pressed down far enough (a hard landing, a low deck
+  // pushing it down), the car bottoms out on it instead of sinking on its springs until the wheels are in the ground. It
+  // slides freely: bottoming out takes the car's weight, not its speed, and a car squeezed under a low deck can slide out.
+  world.createCollider(
+    R.ColliderDesc.cuboid(CAR_FLOOR.x, (CAR_FLOOR.top - CAR_FLOOR.low) / 2, (CAR_FLOOR.front - CAR_FLOOR.back) / 2)
+      .setTranslation(0, (CAR_FLOOR.top + CAR_FLOOR.low) / 2 - RIDE, (CAR_FLOOR.front + CAR_FLOOR.back) / 2)
+      .setDensity(0)
+      .setFriction(0)
+      .setFrictionCombineRule(R.CoefficientCombineRule.Min)
       .setRestitution(0.05)
       .setCollisionGroups(GROUPS.outline),
     chassis,
@@ -424,7 +437,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   // keepUpright), the tyres' is not.
   const turning = chassis.angvel();
   spinBefore.set(turning.x, turning.y, turning.z);
-  pushOffWalls(track, chassis, WEIGHT_HIGH - RIDE, MASS, w.inertia, body.s, body.free ? NaN : body.lat, w.wall);
+  pushOffWalls(track, chassis, RIDE, MASS, w.inertia, body.s, body.free ? NaN : body.lat, w.wall);
   world.step();
   // On its wheels, or just off them: a car flying into a wall from a jump is the wall's to tumble.
   if ((grounded || (!body.free && body.y - track.ground(body.s, body.lat) < 0.6)) && speedBefore > ARCADE.from) keepUpright(w, spinBefore);
@@ -438,11 +451,16 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     report.impact = Math.max(0, -fallBefore);
     report.landed = report.impact > 8;
   }
-  // Touching something: a real contact point between the car's body and the world, not just shapes standing close together.
+  // Touching something: a real contact point between the car's body and the world, not just shapes standing close together
+  // (Rapier keeps contact points a little ahead of shapes that are about to meet, a moving car's floor over the road among them).
   let touching = false;
   for (let i = 0; i < chassis.numColliders(); i++) {
     const mine = chassis.collider(i);
-    world.contactPairsWith(mine, (other) => world.contactPair(mine, other, (manifold) => void (touching ||= manifold.numContacts() > 0)));
+    world.contactPairsWith(mine, (other) =>
+      world.contactPair(mine, other, (manifold) => {
+        for (let k = 0; k < manifold.numContacts() && !touching; k++) touching = manifold.contactDist(k) < 0.005;
+      }),
+    );
   }
   touching ||= w.wall.touching;
   report.wall = touching;
