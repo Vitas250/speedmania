@@ -71,9 +71,11 @@ interface Hit {
  * grips the wall (see WALL_GRIP), so a nose pushed squarely into it is held still, and a car at a shallower angle slides off
  * along it, losing speed as it rubs (see SCRAPE_DRAG). While it slides, a nose pointed into the wall eases back toward parallel;
  * the wall never turns the nose toward itself.
+ * `rub` is how much the wall grips and drags, 1 for a wall the car runs into: on a wall ride the low wall is the floor the
+ * car's weight rests on, and pressing on it there is gravity, not the car driving into it, so it grips and drags hardly at all.
  * Returns the speed the hit took, in m/s.
  */
-export function hitWall(car: Hit, nx: number, nz: number, dt: number) {
+export function hitWall(car: Hit, nx: number, nz: number, dt: number, rub = 1) {
   const into = car.vx * nx + car.vz * nz;
   const wx = -nz,
     wz = nx,
@@ -87,7 +89,7 @@ export function hitWall(car: Hit, nx: number, nz: number, dt: number) {
       car.vx -= into * nx;
       car.vz -= into * nz;
       const slide = car.vx * wx + car.vz * wz,
-        friction = lerp(WALL_GRIP, WALL_SLIDE, Math.abs(slide) / SLIP_SPEED),
+        friction = lerp(WALL_GRIP, WALL_SLIDE, Math.abs(slide) / SLIP_SPEED) * rub,
         grip = Math.sign(slide) * Math.min(Math.abs(slide), friction * -into);
       car.vx -= grip * wx;
       car.vz -= grip * wz;
@@ -95,7 +97,7 @@ export function hitWall(car: Hit, nx: number, nz: number, dt: number) {
       car.x -= grip * wx * dt;
       car.z -= grip * wz * dt;
     }
-    rubWall(car, nx, nz, dt);
+    rubWall(car, nx, nz, dt, rub);
     return 0;
   }
   if (into >= 0) return 0;
@@ -127,14 +129,14 @@ export function hitWall(car: Hit, nx: number, nz: number, dt: number) {
 /**
  * A car rubbing along a wall whose face points `nx, nz`, right up against it: the rub costs speed (see SCRAPE_DRAG), and a nose
  * pointed into the wall eases back toward parallel as the car slides, unless it is pushed in squarely enough to be held.
- * It never stops the car moving toward the wall: only the wall itself does that (see hitWall), so the car stays on it.
+ * It never stops the car moving toward the wall: only the wall itself does that (see hitWall). `rub`: see hitWall.
  */
-export function rubWall(car: { vx: number; vz: number; yaw: number }, nx: number, nz: number, dt: number) {
+export function rubWall(car: { vx: number; vz: number; yaw: number }, nx: number, nz: number, dt: number, rub = 1) {
   const wx = -nz,
     wz = nx,
     hx = Math.sin(car.yaw),
     hz = Math.cos(car.yaw);
-  const drag = (car.vx * wx + car.vz * wz) * (1 - Math.exp(-SCRAPE_DRAG * dt));
+  const drag = (car.vx * wx + car.vz * wz) * (1 - Math.exp(-SCRAPE_DRAG * rub * dt));
   car.vx -= drag * wx;
   car.vz -= drag * wz;
   const square = -(hx * nx + hz * nz);
