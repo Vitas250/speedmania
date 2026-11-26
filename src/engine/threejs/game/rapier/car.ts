@@ -1,9 +1,10 @@
 import type RAPIER_NS from "@dimforge/rapier3d-deterministic-compat";
-import type { Collider, DynamicRayCastVehicleController, RigidBody, World } from "@dimforge/rapier3d-deterministic-compat";
+import type { Collider, ColliderDesc, DynamicRayCastVehicleController, RigidBody, World } from "@dimforge/rapier3d-deterministic-compat";
 import * as THREE from "three";
-import { BOOST_TOP, CAR_HALF_LENGTH, CAR_HALF_WIDTH, GRAVITY, STEP, SUPER_TOP, TOP, type CarBody, type StepReport } from "../physics.ts";
+import { BOOST_TOP, CAR_HALF_LENGTH, CAR_HALF_WIDTH, GRAVITY, STEP, SUPER_TOP, TOP, onRoad, type CarBody, type StepReport } from "../physics.ts";
 import type { Track } from "../track.ts";
 import { GRASS_TOP, trackMeshes } from "./colliders.ts";
+import { scenerySolids } from "./scenery.ts";
 import { build, buildTurn, unroll, unrollTurn, type Unrolled } from "./mapping.ts";
 import { pushOffWalls, type WallContact } from "./walls.ts";
 
@@ -48,8 +49,8 @@ const ANTI_ROLL = 12,
 const AIR_SPEED = 83,
   AIR_SWING = 30;
 /**
- * What meets what: the road and grass meet the car's body and its outline; the walls meet its body (its sides meet the side
- * walls' faces in walls.ts); the outline meets nothing else. Rapier's groups: which groups a shape is in (high 16 bits) and
+ * What meets what: the road, the grass and a raised deck's underside meet the car's body and its outline; the walls meet its
+ * body (its sides meet the side walls' faces in walls.ts); the outline meets nothing else. Rapier's groups: which groups a shape is in (high 16 bits) and
  * which it meets (low 16 bits).
  */
 const ROAD = 1,
@@ -121,7 +122,7 @@ const euler = new THREE.Euler(),
   lengthwise = new THREE.Vector3(),
   built = new THREE.Quaternion(),
   turn = new THREE.Quaternion(),
-  unrolled: Unrolled = { s: 0, lat: 0, x: 0, y: 0, z: 0, free: false };
+  unrolled: Unrolled = { s: 0, lat: 0, x: 0, y: 0, z: 0, free: false, sectionS: NaN, sectionLat: NaN, sectionAbove: NaN };
 
 /** A track's Rapier world: the track's solid shapes, the grass and the car. */
 export interface CarWorld {
@@ -138,7 +139,7 @@ export interface CarWorld {
   trim: number;
   /** How much the steering holds the car's turning, 0 to 1: it lets go against a wall (see stepCarWorld). */
   steered: number;
-  /** Whether the wheels stand on this: the road and the grass, not the walls. */
+  /** Whether the wheels stand on this: the road and the grass; not the walls, a deck's underside or the scenery. */
   drivable: (collider: Collider) => boolean;
   free(): void;
 }
@@ -156,10 +157,25 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
     const collider = world.createCollider(
       R.ColliderDesc.trimesh(mesh.vertices, mesh.indices, mesh.smooth ? R.TriMeshFlags.FIX_INTERNAL_EDGES : undefined)
         .setFriction(0.9)
-        .setCollisionGroups(mesh.drivable ? GROUPS.road : GROUPS.wall),
+        .setCollisionGroups(mesh.drivable || mesh.underside ? GROUPS.road : GROUPS.wall),
       ground,
     );
     if (mesh.drivable) drivable.add(collider.handle);
+  }
+  // The solid scenery round the course (rapier/scenery.ts): the car meets it with its body and its whole outline, as it meets
+  // the road, but no wheel stands on it.
+  for (const solid of scenerySolids(track)) {
+    let desc: ColliderDesc;
+    if (solid.kind === "box") {
+      desc = R.ColliderDesc.cuboid(solid.half.x, solid.half.y, solid.half.z).setTranslation(solid.at.x, solid.at.y, solid.at.z).setRotation(solid.turn);
+    } else {
+      const length = across.subVectors(solid.b, solid.a).length();
+      turn.setFromUnitVectors(lengthwise.set(0, 1, 0), across.normalize());
+      desc = R.ColliderDesc.capsule(length / 2, solid.radius)
+        .setTranslation((solid.a.x + solid.b.x) / 2, (solid.a.y + solid.b.y) / 2, (solid.a.z + solid.b.z) / 2)
+        .setRotation(turn);
+    }
+    world.createCollider(desc.setFriction(0.5).setCollisionGroups(GROUPS.road), ground);
   }
   // The grass: a slab under everything, wide enough for any track.
   drivable.add(
@@ -291,8 +307,10 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     const press = -MASS * GRAVITY * DOWNFORCE * (along / AIR_SPEED) ** 2 * (wheelsDown / WHEELS.length) * dt;
     chassis.applyImpulse({ x: up.x * press, y: up.y * press, z: up.z * press }, true);
     // The game's own drive, as a change of speed along the nose this step.
-    const slick = track.onNoGrip(body.s),
-      dead = track.onEngineOff(body.s),
+    // No-Grip and Engine-Off are stretches of the road: on the grass beside them, or under them, the car drives as anywhere.
+    const road = onRoad(track, body),
+      slick = road && track.onNoGrip(body.s),
+      dead = road && track.onEngineOff(body.s),
       top = body.boost > 0 ? (body.surge ? SUPER_TOP : BOOST_TOP) : TOP;
     let v = along,
       drag = 0;
@@ -406,7 +424,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   // keepUpright), the tyres' is not.
   const turning = chassis.angvel();
   spinBefore.set(turning.x, turning.y, turning.z);
-  pushOffWalls(track, chassis, WEIGHT_HIGH - RIDE, MASS, w.inertia, body.s, body.free ? 0 : body.lat, w.wall);
+  pushOffWalls(track, chassis, WEIGHT_HIGH - RIDE, MASS, w.inertia, body.s, body.free ? NaN : body.lat, w.wall);
   world.step();
   // On its wheels, or just off them: a car flying into a wall from a jump is the wall's to tumble.
   if ((grounded || (!body.free && body.y - track.ground(body.s, body.lat) < 0.6)) && speedBefore > ARCADE.from) keepUpright(w, spinBefore);
@@ -623,8 +641,8 @@ export function readCar(w: CarWorld, body: CarBody) {
 
 /** Turbo pads boost the car as they do in the game's own physics, driving along their arrows. */
 function turbo(body: CarBody, track: Track, report: StepReport) {
-  // Off the road, on the grass, there are no pads under it.
-  if (body.grounded && !body.free) {
+  // Off the road, on the grass or under it, there are no pads under it.
+  if (body.grounded && onRoad(track, body)) {
     const surge = track.onRedTurbo(body.s, body.lat),
       inTurbo = surge || track.onTurbo(body.s, body.lat);
     const heading = Math.atan2(Math.sin(body.yaw), Math.cos(body.yaw));

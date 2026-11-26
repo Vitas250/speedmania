@@ -10,7 +10,7 @@ import { createCarEnvironment } from "./environment.ts";
 import { createWheelGeometry } from "./wheel.ts";
 import { TURNTABLE_HEIGHT, createMenuStage } from "./menuStage.ts";
 import { frameMenu } from "./menuCamera.ts";
-import { STEP, TOP, createBody, spawnBody } from "./physics.ts";
+import { STEP, TOP, createBody, onRoad, spawnBody } from "./physics.ts";
 import { curveWallTest, findCurves, wallTest } from "./wallTest.ts";
 import { createDrive } from "./drive.ts";
 import { RAPIER_MODE } from "./rapier/mode.ts";
@@ -988,6 +988,8 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
   /** A step of the run took the car over its next line. The moment it crossed is worked out within the step, so it is the same at any frame rate. */
   function crossLines(from: number, start: number) {
     if (phase !== "running" || finishAt !== null) return;
+    // Only on the road: driving past a line on the grass beside it, or under it, crosses nothing.
+    if (!onRoad(track, body)) return;
     const crossed = (line: number) => from < line && body.s >= line;
     const crossTime = (line: number) => start + (STEP * (line - from)) / Math.max(body.s - from, 1e-6);
     const next = track.checkpoints[checkpoint];
@@ -1154,7 +1156,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     // The brake lights come on with the brake, and with the stop after the finish.
     livery.setBrake(phase !== "countdown" && (pressed || brake > 0), dt);
     // Engine-Off: the engine falls silent on the way in and fires again on the way out.
-    const cut = phase === "running" && track.onEngineOff(body.s);
+    const cut = phase === "running" && track.onEngineOff(body.s) && onRoad(track, body);
     if (cut !== engineOff) {
       engineOff = cut;
       audio.power(!cut);

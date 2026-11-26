@@ -230,8 +230,7 @@ export function buildGateGeometry(half: number): GateGeometry {
   band.setAttribute("aGate", new THREE.Float32BufferAttribute(new Array(band.attributes.position.count).fill(0).flatMap(() => [yc, inner, t]), 3));
 
   // Each leg stands just outside the barrier and rises into the underside body above it.
-  const legTop = Math.max(RING_CUT, yc + Math.sqrt(Math.max(0, ring ** 2 - (half + 1.03) ** 2))) + 0.25;
-  const legs = mirrored(leg([half + 0.97, half + 1.65], [half + 1.03, half + 1.45], FOOT_LOW, legTop, 0.32 * depth));
+  const legs = mirrored(leg([half + 0.97, half + 1.65], [half + 1.03, half + 1.45], FOOT_LOW, legTop(size), 0.32 * depth));
   // The flat parts' texture coordinates go: no part of the arch uses them.
   const plain = (geometry: THREE.BufferGeometry) => geometry.deleteAttribute("uv");
   const dark = mergeGeometries([
@@ -263,6 +262,55 @@ export function buildGateGeometry(half: number): GateGeometry {
   // A strip low along each foot's side facing the road, steady.
   lights.push(tag(box(0.03, 0.14, footHalf * 1.6, size.footIn - 0.015, 0.22, 0), -1), tag(box(0.03, 0.14, footHalf * 1.6, -(size.footIn - 0.015), 0.22, 0), -1));
   return { size, band, dark, light, glow: mergeGeometries(lights)! };
+}
+
+/** Where each leg ends at the top, up in the underside body. */
+const legTop = ({ half, yc, ring }: GateSize) => Math.max(RING_CUT, yc + Math.sqrt(Math.max(0, ring ** 2 - (half + 1.03) ** 2))) + 0.25;
+
+/** A solid block of an arch, in its own frame: its middle, its half sizes and its turn about z (the arch's along-road axis). */
+export interface GateBlock {
+  x: number;
+  y: number;
+  z: number;
+  hx: number;
+  hy: number;
+  hz: number;
+  turn: number;
+}
+
+/**
+ * The arch as solid blocks for the physics, `drop` metres of it under the road: the feet, the legs and the piers each a box,
+ * and the band with the body under it as boxes round the circle, end to end. A car meets the arch as it is drawn, within a few
+ * centimetres.
+ */
+export function gateBlocks(half: number, drop: number): GateBlock[] {
+  const size = gateSize(half),
+    { yc, outer, ring, depth, footIn, footOut } = size;
+  const blocks: GateBlock[] = [];
+  const footHalf = depth / 2 + 0.3,
+    top = legTop(size);
+  for (const side of [-1, 1]) {
+    blocks.push({ x: side * (footIn + footOut) / 2, y: (FOOT_LOW + FOOT_H) / 2, z: 0, hx: (footOut - footIn) / 2, hy: (FOOT_H - FOOT_LOW) / 2, hz: footHalf, turn: 0 });
+    blocks.push({ x: side * (half + 1.31), y: (FOOT_LOW + top) / 2, z: 0, hx: 0.34, hy: (top - FOOT_LOW) / 2, hz: 0.32 * depth, turn: 0 });
+    if (drop > 0.4) {
+      const height = drop + FOOT_LOW;
+      blocks.push({ x: side * (footIn + footOut) / 2, y: FOOT_LOW - height / 2, z: 0, hx: (footOut - footIn - 0.3) / 2, hy: height / 2, hz: depth / 2, turn: 0 });
+    }
+  }
+  // Round the circle from foot to foot, each block a slice of the ring from the underside's inner edge to the band's outside.
+  const PIECES = 32,
+    span = reach(outer, yc, FOOT_H),
+    middle = (ring + outer) / 2;
+  for (let k = 0; k < PIECES; k++) {
+    const a = -span + (2 * span * (k + 0.5)) / PIECES;
+    blocks.push({ x: middle * Math.sin(a), y: yc + middle * Math.cos(a), z: 0, hx: (outer * span) / PIECES + 0.02, hy: (outer - ring) / 2, hz: depth / 2, turn: -a });
+  }
+  return blocks;
+}
+
+/** Where the arches stand along the course: the start's, the finish's and each checkpoint's. */
+export function gateSites(track: { startS: number; finishS: number; checkpoints: number[] }) {
+  return { start: track.startS + 7, finish: track.finishS + 2, checkpoints: track.checkpoints };
 }
 
 /** A navy pier under each foot, down to the ground `drop` metres under the road, for an arch on raised road. */

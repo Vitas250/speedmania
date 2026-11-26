@@ -115,6 +115,14 @@ export const createReport = (): StepReport => ({ speed: 0, rolling: 0, landed: f
 const frame: TrackPoint = { x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 };
 const probe: TrackPoint = { x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 };
 
+/**
+ * Whether the car is on the road: its middle between the walls, and on the road or over it. Not off on the grass beside it,
+ * nor under it where it is raised (a loop's, a wall ride's, the bridge's). Lines count, and pads and zones act, only here.
+ */
+export function onRoad(track: Track, body: CarBody) {
+  return !body.free && Math.abs(body.lat) <= track.half(body.s) && body.y - track.ground(body.s, body.lat) > -1;
+}
+
 /** Stands the car still on the centerline at distance s, facing down the road. */
 export function spawnBody(body: CarBody, track: Track, s: number) {
   track.at(s, frame);

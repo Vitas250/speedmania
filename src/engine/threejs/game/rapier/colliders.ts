@@ -13,6 +13,8 @@ export interface Mesh {
   indices: Uint32Array;
   drivable: boolean;
   smooth: boolean;
+  /** A raised deck's underside: it stops the car's whole outline, as the road does, but no wheel stands on it. */
+  underside?: boolean;
 }
 
 /** How many pieces the road's collision mesh has across its width. */
@@ -52,7 +54,7 @@ export function trackMeshes(track: Track): Mesh[] {
   // The side walls, as the borders are drawn: up the face, across the cap and down the outside to the foot. The face toward the
   // road goes on down below the road too: a wall that ended at the road's surface would leave an edge there, and a car pressed
   // against the wall low down would catch on it and be levered up the wall.
-  const under = (s: number) => (track.special(s) || (track.def.bridge && s >= track.def.bridge.s0 && s <= track.def.bridge.s1) ? -DECK : -SKIRT);
+  const under = (s: number) => wallFoot(track, s);
   const walls = gridSweep(track, whole, (s) => {
     const W = track.half(s),
       low = under(s);
@@ -101,7 +103,49 @@ export function trackMeshes(track: Track): Mesh[] {
   // climb it.
   // The car's sides meet the side walls' faces in walls.ts, against their true shape; here they are for its body alone (landing
   // on a wall's top, lying against one on its side).
-  return [toMesh(road, true), toMesh(walls, false), toMesh(ends, false)];
+  // Under raised road (a loop, a wall ride, a bridge), its deck's underside, facing down: the road is solid from below too. A car
+  // under a loop's rising road meets the deck's underside, rather than coming up through the road onto it.
+  const raised: { s0: number; s1: number }[] = [];
+  let from = -1;
+  const lifted = (s: number) => wallFoot(track, s) === -DECK;
+  for (let s = 0; s <= track.roadEnd; s += 1) {
+    if (lifted(s) && from < 0) from = Math.max(0, s - 1);
+    if (!lifted(s) && from >= 0) {
+      raised.push({ s0: from, s1: s });
+      from = -1;
+    }
+  }
+  if (from >= 0) raised.push({ s0: from, s1: track.roadEnd });
+  const meshes = [toMesh(road, true), toMesh(walls, false), toMesh(ends, false)];
+  if (raised.length) {
+    const underside = gridSweep(
+      track,
+      raised,
+      (s) => {
+        const W = track.half(s) + WALL;
+        // Right to left: the triangles face down.
+        return [
+          [
+            [W, -DECK],
+            [0, -DECK],
+            [-W, -DECK],
+          ],
+        ];
+      },
+      { clamp: true },
+    );
+    meshes.push({ ...toMesh(underside, false), underside: true });
+  }
+  return meshes;
+}
+
+/**
+ * How far under the road a side wall's outside comes down at s: on raised road (a loop, a wall ride, the bridge) to the deck's
+ * underside, open beneath; elsewhere its skirt goes on down into the ground.
+ */
+export function wallFoot(track: Track, s: number) {
+  const bridge = track.def.bridge;
+  return track.special(s) || (bridge !== undefined && s >= bridge.s0 && s <= bridge.s1) ? -DECK : -SKIRT;
 }
 
 /** The grass all around the track: its top is the grass the player sees. */

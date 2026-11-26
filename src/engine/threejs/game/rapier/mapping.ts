@@ -54,6 +54,13 @@ export interface Unrolled {
    * flat course gives them.
    */
   free: boolean;
+  /**
+   * Off a loop's or wall ride's road but in its cross-section (beside it, under it): where it is across that section and how
+   * far off its road, as the section's own frame reads it; NaN elsewhere. For a free point, the only reading near those walls.
+   */
+  sectionS: number;
+  sectionLat: number;
+  sectionAbove: number;
 }
 
 /** Within this far above a loop's or wall ride's road (plus a car's height), a point is on it; a free point within NEAR_BACK. */
@@ -77,6 +84,7 @@ const shift = { x: 0, z: 0 },
  */
 export function unroll(track: Track, x: number, y: number, z: number, hint: number, out: Unrolled, wasFree = false): Unrolled {
   out.free = false;
+  out.sectionS = out.sectionLat = out.sectionAbove = NaN;
   if (!track.warped) {
     const spot = track.locate(x, z, hint);
     return Object.assign(out, { s: spot.s, lat: spot.lat, x, y, z });
@@ -92,6 +100,9 @@ export function unroll(track: Track, x: number, y: number, z: number, hint: numb
     const lat = -(dx * cross.lx + dy * cross.ly + dz * cross.lz),
       above = dx * cross.ux + dy * cross.uy + dz * cross.uz,
       near = wasFree ? NEAR_BACK : NEAR;
+    out.sectionS = s;
+    out.sectionLat = lat;
+    out.sectionAbove = above;
     // On the road between its walls, or flying close over it; past the walls is the grass.
     if (Math.abs(above) < near + 1.5 && Math.abs(lat) < track.half(s) + WALL) {
       return Object.assign(out, {
