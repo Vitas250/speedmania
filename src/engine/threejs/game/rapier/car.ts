@@ -93,6 +93,12 @@ const WALL_SWING = 6;
  * the heights of its bottom and top above the bottom of its wheels.
  */
 const OUTLINE = { x: 1.22, z: 2.3, low: 0.46, high: 1.03 };
+/**
+ * The arcade steering (the car turns at the steering's rate, held by its tyres; a wall swings its nose along itself and cannot
+ * roll it) fades in between these speeds, in m/s. Below, the car is the physics' alone: its tyres steer it and hold it, and
+ * gravity turns it, as a real car stopped on a wall ride's face against its barrier topples off its nose or tail.
+ */
+const ARCADE = { from: 2, to: 10 };
 /** Between the front wheels and the rear: the length that turns the steering into the car's turn. */
 const WHEELBASE = WHEELS[0].z - WHEELS[2].z;
 
@@ -329,8 +335,12 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   const speed = Math.abs(along),
     rate = 2.3 / (1 + speed / 75),
     yawRate = -steer * rate * Math.max(-1, Math.min(1, along / 14)),
-    angle = Math.min(0.6, Math.atan((rate * Math.min(1, speed / 14) * WHEELBASE) / Math.max(speed, 0.5)));
-  for (let i = 0; i < WHEELS.length; i++) vehicle.setWheelSteering(i, WHEELS[i].front ? -steer * angle * Math.sign(along || 1) : 0);
+    // At a crawl the front wheels turn to full lock, and it is the tyres that turn the car (see ARCADE).
+    angle = Math.min(0.6, Math.atan((rate * WHEELBASE) / Math.max(speed, 0.5))),
+    arcade = Math.max(0, Math.min(1, (speed - ARCADE.from) / (ARCADE.to - ARCADE.from)));
+  // The front wheels point where the steering turns them, going forward or back: reversing, the car's nose then swings the
+  // other way, as a real car's does and as the game's steering has it.
+  for (let i = 0; i < WHEELS.length; i++) vehicle.setWheelSteering(i, WHEELS[i].front ? -steer * angle : 0);
   if (grounded) {
     // The turn about the car's own up, set to the steering's; how it pitches stays the physics'.
     up.set(0, 1, 0).applyQuaternion(quat);
@@ -361,7 +371,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
         turnTo = away * Math.max(away * yawRate, away * around + WALL_SWING * Math.asin(Math.min(1, into)));
       }
     }
-    const change = (turnTo - around) * share;
+    const change = (turnTo - around) * share * arcade;
     let x = spin.x + up.x * change,
       y = spin.y + up.y * change,
       z = spin.z + up.z * change;
@@ -402,7 +412,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   spinBefore.set(turning.x, turning.y, turning.z);
   world.step();
   // On its wheels, or just off them: a car flying into a wall from a jump is the wall's to tumble.
-  if (grounded || (!body.free && body.y - track.ground(body.s, body.lat) < 0.6)) keepUpright(w, spinBefore);
+  if ((grounded || (!body.free && body.y - track.ground(body.s, body.lat) < 0.6)) && speedBefore > ARCADE.from) keepUpright(w, spinBefore);
   readCar(w, body);
 
   // What the step did, for the sounds, effects and race.
