@@ -93,6 +93,8 @@ const OUTLINE = { x: 1.22, z: 2.3, low: 0.46, high: 1.03 };
  * gravity turns it, as a real car stopped on a wall ride's face against its barrier topples off its nose or tail.
  */
 const ARCADE = { from: 2, to: 10 };
+/** How fast the steering lets go of the car against a wall and takes it back off one, a second. */
+const STEER_BACK = 12;
 /** Between the front wheels and the rear: the length that turns the steering into the car's turn. */
 const WHEELBASE = WHEELS[0].z - WHEELS[2].z;
 
@@ -132,6 +134,8 @@ export interface CarWorld {
   wall: WallContact;
   /** How much the springs' preload round a loop is trimmed by, in metres. */
   trim: number;
+  /** How much the steering holds the car's turning, 0 to 1: it lets go against a wall (see stepCarWorld). */
+  steered: number;
   /** Whether the wheels stand on this: the road and the grass, not the walls. */
   drivable: (collider: Collider) => boolean;
   free(): void;
@@ -217,6 +221,7 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
     inertia,
     wall: { touching: false, push: new THREE.Vector3() },
     trim: 0,
+    steered: 1,
     drivable: (collider: Collider) => drivable.has(collider.handle),
     free() {
       world.free();
@@ -343,7 +348,10 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     // Against a wall, the steering lets go of how the car turns: the wall's push on its corner and the tyres turn it, as they
     // would a real one, rather than the steering holding the nose into the wall (driving the car on into its face) or away
     // from it (driving it off across the road).
-    const steering = wallFacing(w, wallNormal) ? 0 : arcade;
+    // Smoothly, not at once: a scrape's contact comes and goes from step to step, and the steering snapping on and off with it
+    // would shake the car.
+    w.steered += ((wallFacing(w, wallNormal) ? 0 : 1) - w.steered) * (1 - Math.exp(-STEER_BACK * dt));
+    const steering = arcade * w.steered;
     const change = (turnTo - around) * share * steering;
     let x = spin.x + up.x * change,
       y = spin.y + up.y * change,
