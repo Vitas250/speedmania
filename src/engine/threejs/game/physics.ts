@@ -1,5 +1,9 @@
 import { DECK, type Track, type TrackPoint } from "./track.ts";
-import { clearSideWalls, followWall, hitWall, type WallTurn } from "./walls.ts";
+import { clearSideWalls, followWall, hitWall, rubWall, sideWallAt, type WallTurn } from "./walls.ts";
+/** A car touching a side wall, its footprint at it to within this many metres: the rounding of the step, nothing more. */
+const TOUCH = 0.002;
+/** A car on a wall and not moving off it, turning about its point of contact, is kept on the wall by up to this much a step: one step of the sharpest turn. */
+const PIVOT_REACH = 0.1;
 
 /** The car drives in steps of this many seconds, in the game and under the test bot alike, whatever the frame rate. */
 export const STEP = 1 / 60;
@@ -103,6 +107,7 @@ export const createBody = (): CarBody => ({
 export const createReport = (): StepReport => ({ speed: 0, rolling: 0, landed: false, impact: 0, turbo: false, wall: false, crash: 0 });
 
 const frame: TrackPoint = { x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 };
+const probe: TrackPoint = { x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 };
 
 /** Stands the car still on the centerline at distance s, facing down the road. */
 export function spawnBody(body: CarBody, track: Track, s: number) {
@@ -143,6 +148,19 @@ export function stepCar(body: CarBody, track: Track, dt: number, steer: number, 
   report.crash = report.impact = 0;
   const before = body.s,
     headingBefore = track.warped ? track.at(before, frame).heading : 0;
+  /**
+   * How much a side wall whose face points `nx, nz` grips and drags a car on it at distance s: 1 for a wall the car runs
+   * into. On a wall ride the low wall is the floor the car's weight rests on, and pressing on it there is gravity, not the
+   * car driving into it: the more the road is rolled, the less it grips and drags, so a car resting there drives on along it.
+   */
+  const wallRub = (nx: number, nz: number, s: number) => {
+    const lean = track.warped ? track.lean(s) : 0;
+    if (!lean) return 1;
+    track.at(s, probe);
+    // Gravity pulls a car down the rolled road; the wall it pulls it onto faces back up it.
+    const floor = (nx * -Math.cos(probe.heading) + nz * Math.sin(probe.heading)) * Math.sin(lean) > 0;
+    return floor ? Math.cos(lean) ** 2 : 1;
+  };
   const fx = Math.sin(body.yaw),
     fz = Math.cos(body.yaw),
     rx = -fz,
@@ -157,7 +175,13 @@ export function stepCar(body: CarBody, track: Track, dt: number, steer: number, 
     const top = body.boost > 0 ? (body.surge ? SUPER_TOP : BOOST_TOP) : TOP;
     // The engine drives the car up to its top speed and never holds it back: speed gained on a Turbo pad
     // stays once the boost runs out, until the driver eases off, brakes, turns hard or hits something.
-    if (accel > 0 && !dead) forward += accel * (body.boost > 0 ? (body.surge ? 95 : 70) : 46) * (slick ? 0.3 : 1) * Math.max(0, 1 - forward / top) * dt;
+    // Rubbing a wall, the tyres scrub and drive at half strength: with the scrape's drag (see walls.ts), a car sliding along a
+    // wall slows down above about 120 km/h, and below that still gathers speed gently, so it can always drive off along it.
+    // Resting on a wall ride's low wall is not rubbing it (see wallRub).
+    const scrub = body.touching ? 1 - 0.5 * wallRub(body.faceX, body.faceZ, before) : 1;
+    // The speed the car is really rolling at, before the engine's push this step: what steering needs.
+    const rolling = forward;
+    if (accel > 0 && !dead) forward += accel * (body.boost > 0 ? (body.surge ? 95 : 70) : 46) * (slick ? 0.3 : 1) * scrub * Math.max(0, 1 - forward / top) * dt;
     else forward -= forward * (slick ? 0.08 : dead ? 0.1 : 0.35) * dt;
     const brakes = slick ? 0.2 : 1;
     if (brake > 0 && (forward > 1 || !dead)) forward = forward > 1 ? forward - 70 * brakes * brake * dt : Math.max(forward - 26 * brakes * brake * dt, -22);
@@ -167,9 +191,9 @@ export function stepCar(body: CarBody, track: Track, dt: number, steer: number, 
     const rate = (2.3 / (1 + Math.abs(forward) / 75)) * (drifting ? 1.5 : 1);
     body.vx = fx * forward + rx * lateral;
     body.vz = fz * forward + rz * lateral;
-    // Steering needs the car rolling. Against a wall the wheels still turn under the pedals though the car cannot roll on,
-    // so it can always steer off the wall and drive away.
-    const steering = body.touching && Math.abs(forward) < 14 ? forward + 14 * (accel - brake) : forward;
+    // Steering needs the car rolling. Against a wall that holds it still, it does not turn on the spot: it backs off or slides
+    // away first, and steers as it rolls.
+    const steering = body.touching ? rolling : forward;
     // Steering off a wall the car is touching turns as sharply as at low speed, so it comes away at any speed.
     const away = body.touching && -steer * (fz * body.faceX - fx * body.faceZ) > 0;
     body.yaw -= steer * (away ? Math.max(rate, 2.3) : rate) * clamp(steering / 14, -1, 1) * dt;
@@ -215,11 +239,20 @@ export function stepCar(body: CarBody, track: Track, dt: number, steer: number, 
   // and meets it the same way: see hitWall. A wall's turn of the nose comes first, so the footprint is kept out as it ends up.
   followWall(body, dt);
   let touching = false;
-  const hit = (nx: number, nz: number) => {
+  const hit = (nx: number, nz: number, rub = 1) => {
     touching = true;
     body.faceX = nx;
     body.faceZ = nz;
-    report.crash = Math.max(report.crash, hitWall(body, nx, nz, dt));
+    report.crash = Math.max(report.crash, hitWall(body, nx, nz, dt, rub));
+  };
+  /** Moves the car straight onto a side wall it stands this far off, along the wall's face. */
+  const onto = (nx: number, nz: number, gap: number) => {
+    body.x -= nx * gap;
+    body.z -= nz * gap;
+    const spot = track.locate(body.x, body.z, body.s);
+    body.s = spot.s;
+    body.lat = spot.lat;
+    track.at(body.s, frame);
   };
   const face = clearSideWalls(body, track, CAR_HALF_WIDTH, CAR_HALF_LENGTH);
   if (face) {
@@ -227,8 +260,33 @@ export function stepCar(body: CarBody, track: Track, dt: number, steer: number, 
     body.s = spot.s;
     body.lat = spot.lat;
     track.at(body.s, frame);
-    hit(face.nx, face.nz);
+    hit(face.nx, face.nz, wallRub(face.nx, face.nz, body.s));
     report.wall = true;
+  } else if (body.touching) {
+    // On the side wall it touched on the last step, though not into it this step. A wall counts only while the car is touching
+    // it: a car moving off it is free at once. One not moving off it stays on it, as a real one does, turning about the point it
+    // touches with, so its nose easing round or a hair of rounding does not lift it off and drop it back, which makes it judder;
+    // it goes on rubbing along it step after step.
+    const near = sideWallAt(body, track, CAR_HALF_WIDTH, CAR_HALF_LENGTH, PIVOT_REACH);
+    const toward = near ? body.vx * near.nx + body.vz * near.nz : 0;
+    if (near && (toward <= 0 || near.gap <= TOUCH)) {
+      if (toward <= 0 && near.gap > 0) onto(near.nx, near.nz, near.gap);
+      const rub = wallRub(near.nx, near.nz, body.s);
+      if (toward < 0) hit(near.nx, near.nz, rub);
+      else {
+        touching = true;
+        body.faceX = near.nx;
+        body.faceZ = near.nz;
+        rubWall(body, near.nx, near.nz, dt, rub);
+      }
+      report.wall = true;
+    }
+  }
+  if (touching && body.vx * body.faceX + body.vz * body.faceZ <= 0) {
+    // A car on a side wall and not moving off it turns about the point it touches the wall with, as a real one does: as its nose
+    // eases round this step, that point stays on the wall instead of swinging a hair off it, so the rub carries on smoothly.
+    const on = sideWallAt(body, track, CAR_HALF_WIDTH, CAR_HALF_LENGTH, PIVOT_REACH);
+    if (on && on.gap > 0) onto(on.nx, on.nz, on.gap);
   }
   const turned = body.yaw - frame.heading;
   // The footprint's reach across the road and along it.
