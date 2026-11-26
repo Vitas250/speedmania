@@ -18,23 +18,25 @@ const SEPARATE = 1.2;
 const TURN_SHARE = 0.5,
   TURN_MAX = 0.2,
   TURN_TIME = 0.1;
-/** While scraping with its nose into the wall, the wall eases it back toward parallel at this rate a second. */
+/** While scraping with its nose into the wall, the wall eases it back toward parallel at up to this rate a second. */
 const SCRAPE_ALIGN = 4;
+/** The nose eases back in full once the car slides along the wall this fast, in m/s, and less below: a car held still keeps its angle. */
+const ALIGN_SPEED = 6;
 /**
- * How square the nose is to the wall (the cosine of its angle to the wall's face), between which a pressed car goes from a
- * scrape to a push: at or below SCRAPE_SQUARE (within about 30° of the wall's line) it slides and its nose eases parallel,
- * at or above PUSH_SQUARE (within about 40° of square on) the wall holds it, and in between one fades into the other.
+ * How square the nose is to the wall (the cosine of its angle to the wall's face), between which the nose goes from easing back
+ * in full to keeping its angle: a nose pushed into the wall inside the grip's reach is held, not swung round by the wall.
  */
-const SCRAPE_SQUARE = 0.5,
-  PUSH_SQUARE = 0.75;
-/** A car pushing its nose into a wall grips it: each m/s it presses in stops this much of its slide along the wall. */
-const WALL_GRIP = 1;
+const ALIGN_SQUARE = 0.6,
+  HOLD_SQUARE = 0.85;
 /**
- * A car pushing its nose into a wall that left it less than this many seconds ago is still pressing on it: it bounced a hand's
- * width off and the throttle brought it straight back, which is the same contact going on, not a fresh hit every few steps.
- * A glancing scrape keeps going by the step before alone.
+ * Wall friction: each m/s the car presses into the wall stops up to this much of its slide along it. A car pushing its nose into
+ * the wall within atan(WALL_GRIP) of square (about 37°) is held where it is; at a shallower angle its engine beats the friction,
+ * and it slides off along the wall, smoothly gathering speed.
  */
-const PUSH_MEMORY = 0.25;
+const WALL_GRIP = 0.75;
+/** Once the car is sliding along the wall, faster than SLIP_SPEED m/s, its grip falls to this: a car that breaks loose slides off cleanly. */
+const WALL_SLIDE = 0.55,
+  SLIP_SPEED = 1;
 
 /** Share of its speed the car keeps after hitting a wall at this many degrees: sliding off a scrape, losing most head-on. */
 function kept(angle: number) {
@@ -44,23 +46,24 @@ function kept(angle: number) {
 }
 
 interface Hit {
+  x: number;
+  z: number;
   vx: number;
   vz: number;
   yaw: number;
-  touching: boolean;
-  /** Seconds since it last touched a wall. */
-  sinceWall: number;
   turn: WallTurn;
 }
 
 /**
- * A car meets a wall whose face points `nx, nz` (a unit vector on the ground, back toward the road). Its speed into the
- * wall goes, with a small bounce; its speed along the wall stays, less the more squarely it hit. Its nose turns once,
- * a little and quickly, toward the wall's line (head-on, a little further the way it was already angled).
- * A car still in contact with the wall only stops pressing into it. How it then moves depends on how its nose meets the wall:
- * - Nose close to the wall's line: a scrape. It slides on, and its nose eases back toward parallel to the wall as it is now.
- * - Nose pushed into the wall: the wall holds it. Its push into the wall grips the wall and stops its slide along it, and its
- *   nose stays where it is, so it stays put until the driver steers or backs away. The wall never turns the nose by itself.
+ * A car meets a wall whose face points `nx, nz` (a unit vector on the ground, back toward the road).
+ *
+ * Coming in faster than FRESH, it is a crash: its speed into the wall goes, with a small bounce; its speed along the wall
+ * stays, less the more squarely it hit. Its nose turns once, a little and quickly, toward the wall's line (head-on, a little
+ * further the way it was already angled).
+ *
+ * Slower than that, the car is pressing on the wall, steadily and without bouncing: it stops moving into it, and the press
+ * grips the wall (see WALL_GRIP), so a nose pushed squarely into it is held still, and a car at a shallower angle slides off
+ * along it. While it slides, a nose pointed into the wall eases back toward parallel; the wall never turns the nose toward itself.
  * Returns the speed the hit took, in m/s.
  */
 export function hitWall(car: Hit, nx: number, nz: number, dt: number) {
@@ -72,22 +75,26 @@ export function hitWall(car: Hit, nx: number, nz: number, dt: number) {
   // Parallel to the wall, the way the nose points along it, and how far the nose stands off that line.
   const way = Math.sign(hx * wx + hz * wz || car.vx * wx + car.vz * wz) || 1,
     off = wrap(Math.atan2(way * wx, way * wz) - car.yaw);
-  // How square the nose points into the wall: 0 along it, 1 straight into it, below 0 pointing away.
-  const square = -(hx * nx + hz * nz),
-    push = clamp((square - SCRAPE_SQUARE) / (PUSH_SQUARE - SCRAPE_SQUARE), 0, 1);
-  const pressing = car.touching || (square > SCRAPE_SQUARE && car.sinceWall < PUSH_MEMORY);
-  if (pressing && -into <= FRESH) {
+  if (-into <= FRESH) {
     if (into < 0) {
       car.vx -= into * nx;
       car.vz -= into * nz;
-      // The push into the wall grips it, taking away up to that much of the slide along it, never turning it round.
       const slide = car.vx * wx + car.vz * wz,
-        grip = Math.min(Math.abs(slide), WALL_GRIP * push * -into) * Math.sign(slide);
+        friction = lerp(WALL_GRIP, WALL_SLIDE, Math.abs(slide) / SLIP_SPEED),
+        grip = Math.sign(slide) * Math.min(Math.abs(slide), friction * -into);
       car.vx -= grip * wx;
       car.vz -= grip * wz;
+      // This step's move went at the speed before the grip: take back the part it stopped, so a car held by the wall does not creep.
+      car.x -= grip * wx * dt;
+      car.z -= grip * wz * dt;
     }
-    // Only a scrape eases the nose back along the wall; a car pushing into it keeps its angle.
-    if (square > 0) car.yaw += off * (1 - Math.exp(-SCRAPE_ALIGN * (1 - push) * dt));
+    // A nose pointed into the wall eases back toward parallel as the car slides, unless it is pushed in squarely enough to be held.
+    const square = -(hx * nx + hz * nz);
+    if (square > 0) {
+      const sliding = clamp(Math.abs(car.vx * wx + car.vz * wz) / ALIGN_SPEED, 0, 1),
+        loose = clamp((HOLD_SQUARE - square) / (HOLD_SQUARE - ALIGN_SQUARE), 0, 1);
+      car.yaw += off * (1 - Math.exp(-SCRAPE_ALIGN * sliding * loose * dt));
+    }
     return 0;
   }
   if (into >= 0) return 0;

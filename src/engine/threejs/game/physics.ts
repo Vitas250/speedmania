@@ -53,8 +53,6 @@ export interface CarBody {
   against: boolean;
   /** It was touching a wall or a block at the end of the last step: staying against it is a scrape, not a fresh hit. */
   touching: boolean;
-  /** Seconds since it last touched a wall or a block: see hitWall. */
-  sinceWall: number;
   /** Where its last wall hit is turning its nose. */
   turn: WallTurn;
   /** The face of the wall it touched on the last step, pointing back toward the road. */
@@ -98,7 +96,6 @@ export const createBody = (): CarBody => ({
   inTurbo: false,
   against: false,
   touching: false,
-  sinceWall: Infinity,
   turn: { left: 0, rate: 0 },
   faceX: 0,
   faceZ: 0,
@@ -132,7 +129,6 @@ export function spawnBody(body: CarBody, track: Track, s: number) {
     inTurbo: false,
     against: false,
     touching: false,
-    sinceWall: Infinity,
   });
   body.turn.left = 0;
 }
@@ -233,6 +229,11 @@ export function stepCar(body: CarBody, track: Track, dt: number, steer: number, 
     track.at(body.s, frame);
     hit(face.nx, face.nz);
     report.wall = true;
+  } else if (body.touching && body.vx * body.faceX + body.vz * body.faceZ < 0) {
+    // Still against the wall it touched on the last step and moving on into it: the wall goes on holding it, step after step,
+    // rather than letting it in a hair before stopping it again, which makes a car sliding along it judder.
+    hit(body.faceX, body.faceZ);
+    report.wall = true;
   }
   const turned = body.yaw - frame.heading;
   // The footprint's reach across the road and along it.
@@ -294,7 +295,6 @@ export function stepCar(body: CarBody, track: Track, dt: number, steer: number, 
     hit(tx * way, tz * way);
   }
   body.touching = touching;
-  body.sinceWall = touching ? 0 : body.sinceWall + dt;
   // Vertical: follow the road, leave it over crests and the ramp lips.
   const ground = track.ground(body.s, body.lat);
   const along = body.vx * tx + body.vz * tz,
