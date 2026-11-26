@@ -37,6 +37,12 @@ const WALL_GRIP = 0.75;
 /** Once the car is sliding along the wall, faster than SLIP_SPEED m/s, its grip falls to this: a car that breaks loose slides off cleanly. */
 const WALL_SLIDE = 0.55,
   SLIP_SPEED = 1;
+/**
+ * Scraping costs speed: while the car presses on a wall, its slide along it fades by this share a second. At racing speed that
+ * beats the engine, so a car rubbing a wall always slows down (on a banked turn too, where the bank leans it onto the inner
+ * wall); full throttle against a wall settles at about 175 km/h.
+ */
+const SCRAPE_DRAG = 0.45;
 
 /** Share of its speed the car keeps after hitting a wall at this many degrees: sliding off a scrape, losing most head-on. */
 function kept(angle: number) {
@@ -63,7 +69,8 @@ interface Hit {
  *
  * Slower than that, the car is pressing on the wall, steadily and without bouncing: it stops moving into it, and the press
  * grips the wall (see WALL_GRIP), so a nose pushed squarely into it is held still, and a car at a shallower angle slides off
- * along it. While it slides, a nose pointed into the wall eases back toward parallel; the wall never turns the nose toward itself.
+ * along it, losing speed as it rubs (see SCRAPE_DRAG). While it slides, a nose pointed into the wall eases back toward parallel;
+ * the wall never turns the nose toward itself.
  * Returns the speed the hit took, in m/s.
  */
 export function hitWall(car: Hit, nx: number, nz: number, dt: number) {
@@ -88,6 +95,10 @@ export function hitWall(car: Hit, nx: number, nz: number, dt: number) {
       car.x -= grip * wx * dt;
       car.z -= grip * wz * dt;
     }
+    // Rubbing along the wall costs speed, whether the car drives into it or its side swings into it as it turns.
+    const drag = (car.vx * wx + car.vz * wz) * (1 - Math.exp(-SCRAPE_DRAG * dt));
+    car.vx -= drag * wx;
+    car.vz -= drag * wz;
     // A nose pointed into the wall eases back toward parallel as the car slides, unless it is pushed in squarely enough to be held.
     const square = -(hx * nx + hz * nz);
     if (square > 0) {
