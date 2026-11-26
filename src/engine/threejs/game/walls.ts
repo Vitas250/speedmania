@@ -20,6 +20,21 @@ const TURN_SHARE = 0.5,
   TURN_TIME = 0.1;
 /** While scraping with its nose into the wall, the wall eases it back toward parallel at this rate a second. */
 const SCRAPE_ALIGN = 4;
+/**
+ * How square the nose is to the wall (the cosine of its angle to the wall's face), between which a pressed car goes from a
+ * scrape to a push: at or below SCRAPE_SQUARE (within about 30° of the wall's line) it slides and its nose eases parallel,
+ * at or above PUSH_SQUARE (within about 40° of square on) the wall holds it, and in between one fades into the other.
+ */
+const SCRAPE_SQUARE = 0.5,
+  PUSH_SQUARE = 0.75;
+/** A car pushing its nose into a wall grips it: each m/s it presses in stops this much of its slide along the wall. */
+const WALL_GRIP = 1;
+/**
+ * A car pushing its nose into a wall that left it less than this many seconds ago is still pressing on it: it bounced a hand's
+ * width off and the throttle brought it straight back, which is the same contact going on, not a fresh hit every few steps.
+ * A glancing scrape keeps going by the step before alone.
+ */
+const PUSH_MEMORY = 0.25;
 
 /** Share of its speed the car keeps after hitting a wall at this many degrees: sliding off a scrape, losing most head-on. */
 function kept(angle: number) {
@@ -33,6 +48,8 @@ interface Hit {
   vz: number;
   yaw: number;
   touching: boolean;
+  /** Seconds since it last touched a wall. */
+  sinceWall: number;
   turn: WallTurn;
 }
 
@@ -40,8 +57,10 @@ interface Hit {
  * A car meets a wall whose face points `nx, nz` (a unit vector on the ground, back toward the road). Its speed into the
  * wall goes, with a small bounce; its speed along the wall stays, less the more squarely it hit. Its nose turns once,
  * a little and quickly, toward the wall's line (head-on, a little further the way it was already angled).
- * A car still touching the wall from the step before only stops pressing into it, and a nose pointed into the wall
- * eases back toward parallel to the wall as it is now, so a scrape slides on; the wall never turns the nose toward itself.
+ * A car still in contact with the wall only stops pressing into it. How it then moves depends on how its nose meets the wall:
+ * - Nose close to the wall's line: a scrape. It slides on, and its nose eases back toward parallel to the wall as it is now.
+ * - Nose pushed into the wall: the wall holds it. Its push into the wall grips the wall and stops its slide along it, and its
+ *   nose stays where it is, so it stays put until the driver steers or backs away. The wall never turns the nose by itself.
  * Returns the speed the hit took, in m/s.
  */
 export function hitWall(car: Hit, nx: number, nz: number, dt: number) {
@@ -53,12 +72,22 @@ export function hitWall(car: Hit, nx: number, nz: number, dt: number) {
   // Parallel to the wall, the way the nose points along it, and how far the nose stands off that line.
   const way = Math.sign(hx * wx + hz * wz || car.vx * wx + car.vz * wz) || 1,
     off = wrap(Math.atan2(way * wx, way * wz) - car.yaw);
-  if (car.touching && -into <= FRESH) {
+  // How square the nose points into the wall: 0 along it, 1 straight into it, below 0 pointing away.
+  const square = -(hx * nx + hz * nz),
+    push = clamp((square - SCRAPE_SQUARE) / (PUSH_SQUARE - SCRAPE_SQUARE), 0, 1);
+  const pressing = car.touching || (square > SCRAPE_SQUARE && car.sinceWall < PUSH_MEMORY);
+  if (pressing && -into <= FRESH) {
     if (into < 0) {
       car.vx -= into * nx;
       car.vz -= into * nz;
+      // The push into the wall grips it, taking away up to that much of the slide along it, never turning it round.
+      const slide = car.vx * wx + car.vz * wz,
+        grip = Math.min(Math.abs(slide), WALL_GRIP * push * -into) * Math.sign(slide);
+      car.vx -= grip * wx;
+      car.vz -= grip * wz;
     }
-    if (hx * nx + hz * nz < 0) car.yaw += off * (1 - Math.exp(-SCRAPE_ALIGN * dt));
+    // Only a scrape eases the nose back along the wall; a car pushing into it keeps its angle.
+    if (square > 0) car.yaw += off * (1 - Math.exp(-SCRAPE_ALIGN * (1 - push) * dt));
     return 0;
   }
   if (into >= 0) return 0;
