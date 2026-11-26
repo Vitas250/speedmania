@@ -78,7 +78,7 @@ export function createRapierDrive(body: CarBody) {
       report.crash = report.impact = 0;
       for (; steps * STEP <= clock; steps++) {
         for (const key of POSE) before[key] = body[key];
-        stepCarWorld(w, body, steer, accel, brake, step);
+        stepCarWorld(w, body, steer, accel, brake, step, pressed);
         report.speed = step.speed;
         report.rolling = step.rolling;
         report.landed ||= step.landed;

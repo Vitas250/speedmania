@@ -9,8 +9,12 @@ type Rapier = typeof RAPIER_NS;
 
 /** The car's mass, in kg. Its drive is set as acceleration, so the mass only matters for how it meets the world. */
 const MASS = 900;
-/** The body's box: half its width, height and length, in metres. Narrower than the wheels, which stand out to the sides. */
-const BOX = { x: 0.78, y: 0.24, z: 2.15 };
+/**
+ * The body's box for collisions: half its width, height and length, in metres, and the height of its middle above the bottom of
+ * the wheels. Narrower than the wheels, which stand out to the sides; thin and high, so the suspension can take a hard landing
+ * through its whole travel before the body would touch the road.
+ */
+const BOX = { x: 0.78, y: 0.16, z: 2.15, high: 0.66 };
 /** The car's middle stands this high above the bottom of its wheels: the frame the game draws the car in has its origin there. */
 const RIDE = 0.62;
 /** Where the wheels hang from the body, in the body's frame: across, down the suspension, and along. */
@@ -25,14 +29,37 @@ const WHEELS = [
  * weight squeezes each wheel's spring by SAG, and the wheels hang that much lower than ride height when unloaded, so the car
  * stands at ride height. Damping just under critical, so it settles in a bounce.
  */
-const SUSPENSION = { rest: 0.3, travel: 0.25, stiffness: 140, compression: 8, relaxation: 11 };
+const SUSPENSION = { rest: 0.4, travel: 0.34, stiffness: 140, compression: 12, relaxation: 30 };
 const SAG = GRAVITY / (4 * SUSPENSION.stiffness);
 /**
  * The anti-roll bars, with all four wheels down: how fast they bring the car's roll to what they want each second, and the
  * roll rate they want per radian the car leans off the road's angle (how stiff a spring back to it).
  */
 const ANTI_ROLL = 12,
-  ROLL_SPRING = 14;
+  ROLL_SPRING = 14,
+  ANTI_PITCH = 8,
+  PITCH_SPRING = 9;
+/**
+ * The air on a flying car: at AIR_SPEED (m/s, about 300 km/h) it swings the nose toward the way the car is flying with
+ * AIR_SWING (radians a second, a second, per radian off), settling in about a second; slower, less, with the square of speed.
+ */
+const AIR_SPEED = 83,
+  AIR_SWING = 30;
+/**
+ * What meets what: the road and grass meet the car's body; the walls meet its body and its wheel box; the wheel box meets
+ * nothing else. Rapier's groups: which groups a shape is in (high 16 bits) and which it meets (low 16 bits).
+ */
+const ROAD = 1,
+  WALL = 2,
+  BODY = 4,
+  BUMPER = 8;
+const group = (member: number, meets: number) => (member << 16) | meets;
+const GROUPS = {
+  road: group(ROAD, BODY),
+  wall: group(WALL, BODY | BUMPER),
+  body: group(BODY, ROAD | WALL),
+  bumper: group(BUMPER, WALL),
+};
 /** How high the car's weight sits above the bottom of its wheels, in metres. */
 const WEIGHT_HIGH = 0.12;
 /** The tyres' grip: how many times the load each can take before it slides, and how firmly they resist sliding sideways. */
@@ -48,6 +75,10 @@ const euler = new THREE.Euler(),
   normal = new THREE.Vector3(),
   contactNormal = new THREE.Vector3(),
   lever = new THREE.Vector3(),
+  flight = new THREE.Vector3(),
+  side = new THREE.Vector3(),
+  curve = new THREE.Vector3(),
+  gravity = new THREE.Vector3(0, -GRAVITY, 0),
   origin = new THREE.Vector3();
 
 /** A track's Rapier world: the track's solid shapes, the grass and the car. */
@@ -67,25 +98,44 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
   const ground = world.createRigidBody(R.RigidBodyDesc.fixed());
   const drivable = new Set<number>();
   for (const mesh of trackMeshes(track)) {
-    const collider = world.createCollider(R.ColliderDesc.trimesh(mesh.vertices, mesh.indices, R.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.9), ground);
+    const collider = world.createCollider(
+      R.ColliderDesc.trimesh(mesh.vertices, mesh.indices, R.TriMeshFlags.FIX_INTERNAL_EDGES)
+        .setFriction(0.9)
+        .setCollisionGroups(mesh.drivable ? GROUPS.road : GROUPS.wall),
+      ground,
+    );
     if (mesh.drivable) drivable.add(collider.handle);
   }
   // The grass: a slab under everything, wide enough for any track.
-  drivable.add(world.createCollider(R.ColliderDesc.cuboid(8000, 5, 8000).setTranslation(0, GRASS_TOP - 5, 0).setFriction(0.7), ground).handle);
+  drivable.add(
+    world.createCollider(R.ColliderDesc.cuboid(8000, 5, 8000).setTranslation(0, GRASS_TOP - 5, 0).setFriction(0.7).setCollisionGroups(GROUPS.road), ground).handle,
+  );
 
   const chassis = world.createRigidBody(R.RigidBodyDesc.dynamic().setCcdEnabled(true).setCanSleep(false));
   // The weight sits low, close to where the tyres meet the road, as arcade racers set it: with the tyres' racing grip a higher
   // weight would tip the car onto its side in every hard corner. Heavier against roll than its box alone, for the same reason.
   const inertia = { x: (MASS / 12) * (4 * BOX.y ** 2 + 4 * BOX.z ** 2) * 2, y: (MASS / 12) * (4 * BOX.x ** 2 + 4 * BOX.z ** 2), z: (MASS / 12) * (4 * BOX.x ** 2 + 4 * BOX.y ** 2) * 4 };
   world.createCollider(
-    R.ColliderDesc.cuboid(BOX.x, BOX.y, BOX.z).setFriction(0.3).setRestitution(0.05).setMassProperties(MASS, { x: 0, y: WEIGHT_HIGH - RIDE, z: 0 }, inertia, { w: 1, x: 0, y: 0, z: 0 }),
+    R.ColliderDesc.cuboid(BOX.x, BOX.y, BOX.z)
+      .setTranslation(0, BOX.high - RIDE, 0)
+      // A body sliding on the road or along a wall glides: it is the tyres that grip, not the bodywork.
+      .setFriction(0.05)
+      .setRestitution(0.05)
+      .setCollisionGroups(GROUPS.body)
+      .setMassProperties(MASS, { x: 0, y: WEIGHT_HIGH - BOX.high, z: 0 }, inertia, { w: 1, x: 0, y: 0, z: 0 }),
     chassis,
   );
   // The wheels are rays, which pass through walls: a box out to the wheels' outer faces, nose to wing (the footprint the game's
-  // own physics keeps out of the walls), set at axle height clear of the road, stops them at a wall as the body is stopped.
-  // It sits low, close to the car's weight, so a wall it slides along does not lever the car over.
+  // own physics keeps out of the walls), stops them at a wall as the body is stopped. It meets the walls only, never the road,
+  // so it can sit at the height of the car's weight: a wall's push then goes through the weight and cannot lever the car over,
+  // however hard it scrapes along it.
   world.createCollider(
-    R.ColliderDesc.cuboid(CAR_HALF_WIDTH, 0.12, CAR_HALF_LENGTH).setTranslation(0, 0.4 - RIDE, 0).setDensity(0).setFriction(0.1).setRestitution(0.05),
+    R.ColliderDesc.cuboid(CAR_HALF_WIDTH, 0.2, CAR_HALF_LENGTH)
+      .setTranslation(0, WEIGHT_HIGH - RIDE, 0)
+      .setDensity(0)
+      .setFriction(0.05)
+      .setRestitution(0.05)
+      .setCollisionGroups(GROUPS.bumper),
     chassis,
   );
   const vehicle = world.createVehicleController(chassis);
@@ -94,8 +144,9 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
   WHEELS.forEach((wheel, i) => {
     vehicle.addWheel({ x: wheel.x, y: wheel.radius - RIDE + SUSPENSION.rest - SAG, z: wheel.z }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, SUSPENSION.rest, wheel.radius);
     vehicle.setWheelMaxSuspensionTravel(i, SUSPENSION.travel);
-    // Rapier's default cap on a spring's force holds up a far lighter car: this one carries the car through hard landings.
-    vehicle.setWheelMaxSuspensionForce(i, MASS * GRAVITY * 4);
+    // Rapier's default cap on a spring's force holds up a far lighter car: this one takes the car through hard landings, a fall
+    // of 20 m/s and more caught on the springs.
+    vehicle.setWheelMaxSuspensionForce(i, MASS * GRAVITY * 12);
     vehicle.setWheelSuspensionStiffness(i, SUSPENSION.stiffness);
     vehicle.setWheelSuspensionCompression(i, SUSPENSION.compression);
     vehicle.setWheelSuspensionRelaxation(i, SUSPENSION.relaxation);
@@ -132,7 +183,7 @@ export function placeCar(w: CarWorld, body: CarBody) {
  * steering turns the front wheels so the car turns as sharply as it does in the game. Everything else (the suspension, grip,
  * gravity, every collision) is Rapier's. Writes the result into the game's car body.
  */
-export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: number, brake: number, report: StepReport) {
+export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: number, brake: number, report: StepReport, pressed = brake > 0) {
   const { chassis, vehicle, world, track } = w;
   report.landed = report.turbo = report.wall = false;
   report.crash = report.impact = 0;
@@ -197,9 +248,23 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
       x += forward.x * fix;
       y += forward.y * fix;
       z += forward.z * fix;
+      // Nose to tail the same, more gently: a car that lands nose first rocks onto its wheels once and settles at the road's
+      // angle, rather than see-sawing over its springs. Only with more than one wheel down: one wheel cannot hold the car's pitch.
+      if (wheelsDown > 1) {
+        side.crossVectors(up, forward);
+        const tilt = lever.crossVectors(up, normal).dot(side),
+          pitching = x * side.x + y * side.y + z * side.z,
+          level = (tilt * PITCH_SPRING - pitching) * (1 - Math.exp(-ANTI_PITCH * share * dt));
+        x += side.x * level;
+        y += side.y * level;
+        z += side.z * level;
+      }
     }
     chassis.setAngvel({ x, y, z }, true);
-  }
+  } else airborne(w, body, velocity, speedBefore, pressed);
+  // Back on the ground, the air brake lets go.
+  if (grounded) body.locked = false;
+  body.braking = pressed;
 
   vehicle.updateVehicle(dt, undefined, undefined, w.drivable);
   world.step();
@@ -224,6 +289,67 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   body.touching = touching;
   turbo(body, track, report);
   return report;
+}
+
+/**
+ * The car in the air, its wheels on nothing.
+ *
+ * The air brake: one fresh press of the brake in the air freezes the car's angle exactly as it is, until it touches down.
+ *
+ * Otherwise the air acts on it as on any fast car: its body catches the airflow like an arrow's feathers, so its nose swings
+ * to follow the way it is flying (down a jump's fall, nose first), harder the faster it goes, and the air slows its turning.
+ * This acts on the car's real turning, on top of what it took off with: a car that left a ramp tumbling keeps tumbling, slowed
+ * and straightened by the air. Its roll is the air's to damp only.
+ */
+function airborne(w: CarWorld, body: CarBody, velocity: { x: number; y: number; z: number }, speed: number, pressed: boolean) {
+  const { chassis } = w;
+  if (pressed && !body.braking) body.locked = true;
+  if (body.locked) {
+    chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    return;
+  }
+  const dt = STEP,
+    spin = chassis.angvel();
+  let x = spin.x,
+    y = spin.y,
+    z = spin.z;
+  if (speed > 1) {
+    // The turn that would point the nose along the flight, as an axis and an angle.
+    flight.set(velocity.x / speed, velocity.y / speed, velocity.z / speed);
+    lever.crossVectors(forward, flight);
+    const off = Math.atan2(lever.length(), forward.dot(flight));
+    // The air's grip on the car grows with the square of its speed: at AIR_SPEED it swings the nose with AIR_SWING, and damps the
+    // swing so it settles without overshooting.
+    const strength = (speed / AIR_SPEED) ** 2,
+      swing = AIR_SWING * strength,
+      damping = 2 * 0.85 * Math.sqrt(swing);
+    if (off > 1e-4 && off < Math.PI * 0.75) {
+      lever.multiplyScalar((swing * off * dt) / lever.length());
+      x += lever.x;
+      y += lever.y;
+      z += lever.z;
+    }
+    // The air slows the car's turning against the airflow, not against the world: gravity bends a falling car's flight down,
+    // and the airflow, and the nose with it, turn with it. So the swing is damped relative to the flight's own turning, and
+    // a nose that has caught the flight follows it down without lagging.
+    curve.crossVectors(flight, gravity).multiplyScalar(1 / speed);
+    const fade = Math.exp(-damping * dt),
+      settle = 1 - fade;
+    const rolling = x * forward.x + y * forward.y + z * forward.z,
+      rollFade = Math.exp(-0.5 * dt * Math.sqrt(strength));
+    // Pitch and yaw: eased toward the flight's turning. Roll: only a little damped.
+    let px = x - forward.x * rolling,
+      py = y - forward.y * rolling,
+      pz = z - forward.z * rolling;
+    const curveRoll = curve.dot(forward);
+    px += (curve.x - forward.x * curveRoll - px) * settle;
+    py += (curve.y - forward.y * curveRoll - py) * settle;
+    pz += (curve.z - forward.z * curveRoll - pz) * settle;
+    x = px + forward.x * rolling * rollFade;
+    y = py + forward.y * rolling * rollFade;
+    z = pz + forward.z * rolling * rollFade;
+  }
+  chassis.setAngvel({ x, y, z }, true);
 }
 
 /** Reads the car out of its Rapier world into the game's car body: its origin, angles, velocity and place on the road. */
