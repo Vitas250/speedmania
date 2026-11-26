@@ -1,0 +1,134 @@
+import type { RigidBody } from "@dimforge/rapier3d-deterministic-compat";
+import * as THREE from "three";
+import { CAP_TOP } from "../borders.ts";
+import { CAR_HALF_LENGTH, CAR_HALF_WIDTH, STEP } from "../physics.ts";
+import { WALL, type Track } from "../track.ts";
+import { unroll, type Unrolled } from "./mapping.ts";
+
+/**
+ * The car against the track's side walls, worked out against the walls' true shape rather than Rapier's triangle meshes of
+ * them. A wall's face is the edge of the road, its half-width out from the centreline in the road's own frame, on straights,
+ * curves, narrowings, loops and wall rides alike: so each point down the car's sides is taken onto the unrolled course
+ * (mapping.ts), and where it would end the step past the face it is pushed back, with an impulse at that point. A real
+ * barrier's push: it stops the corner going in, gives back a little of the speed it came in with, and drags along its face;
+ * the car's own mass and turning inertia decide how the push moves and turns it. On Rapier's meshes the car's sides caught
+ * on the seams between triangles, now and then, and were flung off the wall.
+ *
+ * Rapier still has the walls for everything else: the car's body landing on a wall's top or flying into its outside.
+ */
+
+/** How much of the speed a corner comes into a wall with the wall gives back, and how hard the wall drags on it sliding along. */
+const BOUNCE = 0.12,
+  DRAG = 0.3;
+/** Coming into the wall slower than this, in m/s, it gives nothing back: a car leaning on it stays on it. */
+const BOUNCE_FROM = 2;
+/** Rounds of pushes, each on every point, so pushes at the car's two ends settle together. */
+const ROUNDS = 4;
+/**
+ * The points down each side of the car that meet a wall, in its own frame: its footprint's edges (the game's own physics keeps
+ * the same footprint out of the walls), at the height of its weight, so a wall's push cannot lever it over.
+ */
+const ALONG = [CAR_HALF_LENGTH, CAR_HALF_LENGTH / 2, 0, -CAR_HALF_LENGTH / 2, -CAR_HALF_LENGTH];
+
+export interface WallContact {
+  /** Whether a wall pushed the car this step, and the way it pushed it (summed, not normalised). */
+  touching: boolean;
+  push: THREE.Vector3;
+}
+
+const quat = new THREE.Quaternion(),
+  inverse = new THREE.Quaternion(),
+  local = new THREE.Vector3(),
+  point = new THREE.Vector3(),
+  arm = new THREE.Vector3(),
+  speed = new THREE.Vector3(),
+  ahead = new THREE.Vector3(),
+  normal = new THREE.Vector3(),
+  slide = new THREE.Vector3(),
+  twist = new THREE.Vector3(),
+  a = new THREE.Vector3(),
+  b = new THREE.Vector3(),
+  c = new THREE.Vector3(),
+  where: Unrolled = { s: 0, lat: 0, x: 0, y: 0, z: 0, free: false };
+
+/**
+ * Pushes the car out of the side walls for this step, before Rapier's: `chassis` with its weight's height above its origin
+ * `weight`, its mass and its turning inertia about its own axes. `hint` is its distance along the course a moment ago.
+ */
+export function pushOffWalls(track: Track, chassis: RigidBody, weight: number, mass: number, inertia: { x: number; y: number; z: number }, hint: number, lat: number, out: WallContact) {
+  out.touching = false;
+  out.push.set(0, 0, 0);
+  // Nowhere near a wall: nothing to do (half the car's diagonal and a step's travel sideways to spare).
+  if (Math.abs(lat) < track.half(hint) - 4) return out;
+  const r = chassis.rotation();
+  quat.set(r.x, r.y, r.z, r.w);
+  inverse.copy(quat).invert();
+  const coming = new Map<number, number>();
+  for (let round = 0; round < ROUNDS; round++)
+    for (const side of [-1, 1])
+      for (let i = 0; i < ALONG.length; i++) {
+        const key = side * 10 + i;
+        const p = chassis.translation(),
+          com = chassis.worldCom();
+        point.copy(local.set(side * CAR_HALF_WIDTH, weight, ALONG[i])).applyQuaternion(quat).add(arm.set(p.x, p.y, p.z));
+        arm.set(point.x - com.x, point.y - com.y, point.z - com.z);
+        pointSpeed(chassis, arm, speed);
+        ahead.copy(point).addScaledVector(speed, STEP);
+        unroll(track, ahead.x, ahead.y, ahead.z, hint, where);
+        if (where.free) continue;
+        const wallSide = Math.sign(where.lat),
+          half = track.half(where.s),
+          depth = wallSide * where.lat - half;
+        // Not into the face; or past the wall altogether, on its far side; or over its top or under the road.
+        if (depth <= 0 || depth > WALL + 0.4) continue;
+        const above = where.y - track.ground(where.s, where.lat);
+        if (above > CAP_TOP || above < -1) continue;
+        faceNormal(track, where.s, wallSide, Math.max(0, above), normal);
+        // How fast it came at the face, the first time round: a fast hit gets a little of it back.
+        let into = coming.get(key);
+        if (into === undefined) coming.set(key, (into = speed.dot(normal)));
+        // Enough push to end the step on the face, and the bounce.
+        const give = (depth / STEP + (into < -BOUNCE_FROM ? -BOUNCE * into : 0)) * massAt(arm, normal, mass, inertia);
+        chassis.applyImpulseAtPoint({ x: normal.x * give, y: normal.y * give, z: normal.z * give }, point, true);
+        out.touching = true;
+        out.push.addScaledVector(normal, give);
+        // The face's drag on the point sliding along it, as much as its push can carry.
+        pointSpeed(chassis, arm, speed);
+        slide.copy(speed).addScaledVector(normal, -speed.dot(normal));
+        const sliding = slide.length();
+        if (sliding < 1e-4) continue;
+        slide.multiplyScalar(1 / sliding);
+        const drag = Math.min(DRAG * give, sliding * massAt(arm, slide, mass, inertia));
+        chassis.applyImpulseAtPoint({ x: -slide.x * drag, y: -slide.y * drag, z: -slide.z * drag }, point, true);
+      }
+  return out;
+
+  /** The car's mass as a push at the arm along a direction meets it: what it takes to change that point's speed along it by 1 m/s. */
+  function massAt(lever: THREE.Vector3, along: THREE.Vector3, m: number, I: { x: number; y: number; z: number }) {
+    twist.crossVectors(lever, along).applyQuaternion(inverse);
+    return 1 / (1 / m + (twist.x * twist.x) / I.x + (twist.y * twist.y) / I.y + (twist.z * twist.z) / I.z);
+  }
+}
+
+/** The speed of the point at `arm` from the car's weight. */
+function pointSpeed(chassis: RigidBody, arm: THREE.Vector3, out: THREE.Vector3) {
+  const v = chassis.linvel(),
+    w = chassis.angvel();
+  return out.set(v.x + w.y * arm.z - w.z * arm.y, v.y + w.z * arm.x - w.x * arm.z, v.z + w.x * arm.y - w.y * arm.x);
+}
+
+/** The face of the wall on `side` at s, `above` the road: the way out of it, into the road, square to the face. */
+function faceNormal(track: Track, s: number, side: number, above: number, out: THREE.Vector3) {
+  // Along the face (the road narrows and widens, so the face is not always along the road), and up it.
+  track.place(s - 0.5, side * track.half(s - 0.5), above, a);
+  track.place(s + 0.5, side * track.half(s + 0.5), above, b);
+  b.sub(a);
+  track.place(s, side * track.half(s), above, a);
+  track.place(s, side * track.half(s), above + 1, c);
+  c.sub(a);
+  out.crossVectors(b, c).normalize();
+  // Into the road.
+  track.place(s, side * (track.half(s) - 1), above, b);
+  if (out.dot(b.sub(a)) < 0) out.negate();
+  return out;
+}

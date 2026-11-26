@@ -5,6 +5,7 @@ import { BOOST_TOP, CAR_HALF_LENGTH, CAR_HALF_WIDTH, GRAVITY, STEP, SUPER_TOP, T
 import type { Track } from "../track.ts";
 import { GRASS_TOP, trackMeshes } from "./colliders.ts";
 import { build, buildTurn, unroll, unrollTurn, type Unrolled } from "./mapping.ts";
+import { pushOffWalls, type WallContact } from "./walls.ts";
 
 type Rapier = typeof RAPIER_NS;
 
@@ -47,20 +48,19 @@ const ANTI_ROLL = 12,
 const AIR_SPEED = 83,
   AIR_SWING = 30;
 /**
- * What meets what: the road and grass meet the car's body and its outline; the walls meet its body and the rods down its
- * sides; the rods and the outline meet nothing else. Rapier's groups: which groups a shape is in (high 16 bits) and which it meets (low 16 bits).
+ * What meets what: the road and grass meet the car's body and its outline; the walls meet its body (its sides meet the side
+ * walls' faces in walls.ts); the outline meets nothing else. Rapier's groups: which groups a shape is in (high 16 bits) and
+ * which it meets (low 16 bits).
  */
 const ROAD = 1,
   WALL = 2,
   BODY = 4,
-  BUMPER = 8,
   OUTER = 16;
 const group = (member: number, meets: number) => (member << 16) | meets;
 const GROUPS = {
   road: group(ROAD, BODY | OUTER),
-  wall: group(WALL, BODY | BUMPER),
+  wall: group(WALL, BODY),
   body: group(BODY, ROAD | WALL),
-  bumper: group(BUMPER, WALL),
   outline: group(OUTER, ROAD),
 };
 /** How high the car's weight sits above the bottom of its wheels, in metres. */
@@ -81,12 +81,6 @@ const LEVEL_MOST = 20,
   LEVEL_TRIM = 8,
   /** How much of the squeeze the springs' stiffness says a load gives them they take in Rapier, measured: about half. */
   SPRING_SHARE = 0.55;
-/** How hard a wall drags on a car sliding along it. */
-const WALL_FRICTION = 0.3;
-/** The radius of the rods down the car's sides that meet the walls, in metres. */
-const BUMPER_RADIUS = 0.2;
-/** How fast a wall swings the nose of a car pressed against it along itself: radians a second per radian it points in. */
-const WALL_SWING = 6;
 /**
  * The car's outline, for the road and the grass to stop it on its roof or its side: out over its tyres, and from just above
  * where its body would meet the road on its wheels up to the top of its rear wing. Half its width and length, in metres, and
@@ -131,9 +125,11 @@ export interface CarWorld {
   chassis: RigidBody;
   vehicle: DynamicRayCastVehicleController;
   track: Track;
-  /** The car's body, and the rods out to the wheels down its sides that meet the walls. */
+  /** The car's body, and its turning inertia about its own axes. */
   shell: Collider;
-  bumpers: Collider[];
+  inertia: { x: number; y: number; z: number };
+  /** The side walls' push on the car in its last step (see walls.ts). */
+  wall: WallContact;
   /** How much the springs' preload round a loop is trimmed by, in metres. */
   trim: number;
   /** Whether the wheels stand on this: the road and the grass, not the walls. */
@@ -152,7 +148,7 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
   const drivable = new Set<number>();
   for (const mesh of trackMeshes(track)) {
     const collider = world.createCollider(
-      R.ColliderDesc.trimesh(mesh.vertices, mesh.indices, mesh.drivable ? R.TriMeshFlags.FIX_INTERNAL_EDGES : undefined)
+      R.ColliderDesc.trimesh(mesh.vertices, mesh.indices, mesh.smooth ? R.TriMeshFlags.FIX_INTERNAL_EDGES : undefined)
         .setFriction(0.9)
         .setCollisionGroups(mesh.drivable ? GROUPS.road : GROUPS.wall),
       ground,
@@ -195,23 +191,6 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
       .setCollisionGroups(GROUPS.outline),
     chassis,
   );
-  // Down each side, a rounded rod: round, it slides along a wall's face over the seams between the pieces of its mesh, where
-  // a box's corners would catch on them.
-  const along = { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 };
-  const bumpers = [-1, 1].map((sideOf) =>
-    world.createCollider(
-      R.ColliderDesc.capsule(CAR_HALF_LENGTH - BUMPER_RADIUS, BUMPER_RADIUS)
-        .setTranslation(sideOf * (CAR_HALF_WIDTH - BUMPER_RADIUS), WEIGHT_HIGH - RIDE, 0)
-        .setRotation(along)
-        .setDensity(0)
-        // Scraping a wall costs speed, as it does in the game's own physics.
-        .setFriction(WALL_FRICTION)
-        .setFrictionCombineRule(R.CoefficientCombineRule.Min)
-        .setRestitution(0.05)
-        .setCollisionGroups(GROUPS.bumper),
-      chassis,
-    ),
-  );
   const vehicle = world.createVehicleController(chassis);
   vehicle.indexUpAxis = 1;
   vehicle.setIndexForwardAxis = 2;
@@ -235,7 +214,8 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
     vehicle,
     track,
     shell,
-    bumpers,
+    inertia,
+    wall: { touching: false, push: new THREE.Vector3() },
     trim: 0,
     drivable: (collider: Collider) => drivable.has(collider.handle),
     free() {
@@ -360,18 +340,11 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
         other = (pull + sideGrip) / along;
       turnTo = Math.max(Math.min(one, other, 0), Math.min(Math.max(one, other, 0), yawRate));
     }
-    if (wallFacing(w, wallNormal)) {
-      side.crossVectors(up, forward);
-      wallNormal.addScaledVector(up, -wallNormal.dot(up));
-      if (wallNormal.lengthSq() > 1e-6) {
-        wallNormal.normalize();
-        const away = Math.sign(side.dot(wallNormal)),
-          into = Math.max(0, -forward.dot(wallNormal));
-        // On top of how it is turning already: round a turn tighter than the car can steer, the wall turns it with itself.
-        turnTo = away * Math.max(away * yawRate, away * around + WALL_SWING * Math.asin(Math.min(1, into)));
-      }
-    }
-    const change = (turnTo - around) * share * arcade;
+    // Against a wall, the steering lets go of how the car turns: the wall's push on its corner and the tyres turn it, as they
+    // would a real one, rather than the steering holding the nose into the wall (driving the car on into its face) or away
+    // from it (driving it off across the road).
+    const steering = wallFacing(w, wallNormal) ? 0 : arcade;
+    const change = (turnTo - around) * share * steering;
     let x = spin.x + up.x * change,
       y = spin.y + up.y * change,
       z = spin.z + up.z * change;
@@ -408,8 +381,11 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
 
   levelSuspension(w, body, grounded ? speedBefore : 0);
   vehicle.updateVehicle(dt, undefined, undefined, w.drivable);
+  // The turning before the walls push the car and Rapier steps it: a wall's push is kept from rolling or pitching it (see
+  // keepUpright), the tyres' is not.
   const turning = chassis.angvel();
   spinBefore.set(turning.x, turning.y, turning.z);
+  pushOffWalls(track, chassis, WEIGHT_HIGH - RIDE, MASS, w.inertia, body.s, body.free ? 0 : body.lat, w.wall);
   world.step();
   // On its wheels, or just off them: a car flying into a wall from a jump is the wall's to tumble.
   if ((grounded || (!body.free && body.y - track.ground(body.s, body.lat) < 0.6)) && speedBefore > ARCADE.from) keepUpright(w, spinBefore);
@@ -429,6 +405,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     const mine = chassis.collider(i);
     world.contactPairsWith(mine, (other) => world.contactPair(mine, other, (manifold) => void (touching ||= manifold.numContacts() > 0)));
   }
+  touching ||= w.wall.touching;
   report.wall = touching;
   if (touching) report.crash = Math.max(0, speedBefore - Math.hypot(after.x, after.y, after.z));
   body.touching = touching;
@@ -501,30 +478,17 @@ function roadNormal(vehicle: DynamicRayCastVehicleController, wheelsDown: number
 }
 
 /**
- * Whether the car's bumper is on a wall, and the way the wall pushes it (out of the wall, into `out`).
+ * Whether a side wall pushed the car in its last step, and the way it pushed it (out of the wall, into `out`).
  */
 function wallFacing(w: CarWorld, out: THREE.Vector3) {
-  const { world, bumpers } = w;
-  out.set(0, 0, 0);
-  for (const bumper of bumpers)
-    world.contactPairsWith(bumper, (other) =>
-      world.contactPair(bumper, other, (manifold, flipped) => {
-        if (manifold.numContacts() === 0) return;
-        // The manifold's normal points from its first shape to its second: from the wall into the car when they are the other way round.
-        const n = manifold.normal(),
-          sign = flipped ? 1 : -1;
-        out.x += n.x * sign;
-        out.y += n.y * sign;
-        out.z += n.z * sign;
-      }),
-    );
-  return out.lengthSq() > 0;
+  out.copy(w.wall.push);
+  return w.wall.touching;
 }
 
 /**
  * A car on its wheels scraping a wall: the wall slows it and swings its nose, but does not tip it. The game's walls stand
- * straight up while the road leans into its banked turns, so a wall meets the car's bumper at its lower edge, off its weight,
- * and would roll it over onto its roof: so while the bumper is on a wall, the step leaves the car's roll and pitch as they were.
+ * straight up while the road leans into its banked turns, so a wall's push meets the leaning car off its weight, and would
+ * roll it over onto its roof: so while a wall pushes it, the step leaves the car's roll and pitch as they were.
  */
 function keepUpright(w: CarWorld, before: THREE.Vector3) {
   const { chassis } = w;

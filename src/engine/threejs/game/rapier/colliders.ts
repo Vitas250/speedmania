@@ -1,14 +1,18 @@
-import type * as THREE from "three";
+import type { BufferGeometry } from "three";
 import { CAP_TOP } from "../borders.ts";
 import { GROUND_Y } from "../grass.ts";
 import { gridSweep } from "../roadSweep.ts";
 import { DECK, SKIRT, WALL, type Track } from "../track.ts";
 
-/** A triangle mesh for a Rapier collider: its corners and the corner numbers of each triangle; `drivable` when wheels stand on it. */
+/**
+ * A triangle mesh for a Rapier collider: its corners and the corner numbers of each triangle; `drivable` when wheels stand on
+ * it; `smooth` when Rapier is to smooth over the seams between its triangles.
+ */
 export interface Mesh {
   vertices: Float32Array;
   indices: Uint32Array;
   drivable: boolean;
+  smooth: boolean;
 }
 
 /** How many pieces the road's collision mesh has across its width. */
@@ -16,12 +20,13 @@ const ACROSS = 16;
 /** How high the walls across the two ends of the road stand, in metres. */
 const END_WALL_HIGH = 3;
 
-const toMesh = (geometry: THREE.BufferGeometry, drivable: boolean): Mesh => {
+const toMesh = (geometry: BufferGeometry, drivable: boolean, smooth = true): Mesh => {
   const indices = new Uint32Array(geometry.getIndex()!.array);
   const mesh = {
     vertices: new Float32Array(geometry.getAttribute("position").array),
     indices,
     drivable,
+    smooth,
   };
   geometry.dispose();
   return mesh;
@@ -94,6 +99,8 @@ export function trackMeshes(track: Track): Mesh[] {
   );
   // The wheels stand on the road; the walls only push the car's body back. A tyre pressed against a wall's face does not
   // climb it.
+  // The car's sides meet the side walls' faces in walls.ts, against their true shape; here they are for its body alone (landing
+  // on a wall's top, lying against one on its side).
   return [toMesh(road, true), toMesh(walls, false), toMesh(ends, false)];
 }
 
