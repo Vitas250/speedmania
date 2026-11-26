@@ -57,6 +57,11 @@ export interface CarBody {
   against: boolean;
   /** It was touching a wall or a block at the end of the last step: staying against it is a scrape, not a fresh hit. */
   touching: boolean;
+  /**
+   * Its pose is the world's, not the unrolled course's: off the road beside a loop or under a wall ride, where the course laid
+   * out flat has no place for it (only with the trial Rapier physics; see rapier/mapping.ts).
+   */
+  free: boolean;
   /** Where its last wall hit is turning its nose. */
   turn: WallTurn;
   /** The face of the wall it touched on the last step, pointing back toward the road. */
@@ -93,6 +98,7 @@ export const createBody = (): CarBody => ({
   vy: 0,
   vz: 0,
   grounded: true,
+  free: false,
   s: 0,
   lat: 0,
   boost: 0,
@@ -127,6 +133,7 @@ export function spawnBody(body: CarBody, track: Track, s: number) {
     vy: 0,
     vz: 0,
     grounded: true,
+    free: false,
     s,
     lat: 0,
     boost: 0,

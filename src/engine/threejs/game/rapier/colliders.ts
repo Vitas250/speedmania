@@ -48,7 +48,9 @@ export function trackMeshes(track: Track): Mesh[] {
       ],
     ];
   });
-  // The side walls, as the borders are drawn: up the face, across the cap and down the outside to the foot.
+  // The side walls, as the borders are drawn: up the face, across the cap and down the outside to the foot. The face toward the
+  // road goes on down below the road too: a wall that ended at the road's surface would leave an edge there, and a car pressed
+  // against the wall low down would catch on it and be levered up the wall.
   const under = (s: number) => (track.special(s) || (track.def.bridge && s >= track.def.bridge.s0 && s <= track.def.bridge.s1) ? -DECK : -SKIRT);
   const walls = gridSweep(track, whole, (s) => {
     const W = track.half(s),
@@ -58,10 +60,10 @@ export function trackMeshes(track: Track): Mesh[] {
         [-W - WALL, low],
         [-W - WALL, CAP_TOP],
         [-W, CAP_TOP],
-        [-W, 0],
+        [-W, low],
       ],
       [
-        [W, 0],
+        [W, low],
         [W, CAP_TOP],
         [W + WALL, CAP_TOP],
         [W + WALL, low],

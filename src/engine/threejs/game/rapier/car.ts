@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { BOOST_TOP, CAR_HALF_LENGTH, CAR_HALF_WIDTH, GRAVITY, STEP, SUPER_TOP, TOP, type CarBody, type StepReport } from "../physics.ts";
 import type { Track } from "../track.ts";
 import { GRASS_TOP, trackMeshes } from "./colliders.ts";
+import { build, buildTurn, unroll, unrollTurn, type Unrolled } from "./mapping.ts";
 
 type Rapier = typeof RAPIER_NS;
 
@@ -62,9 +63,29 @@ const GROUPS = {
 };
 /** How high the car's weight sits above the bottom of its wheels, in metres. */
 const WEIGHT_HIGH = 0.12;
-/** The tyres' grip: how many times the load each can take before it slides, and how firmly they resist sliding sideways. */
-const GRIP = 6,
+/**
+ * The tyres' grip: how many times the load each can take before it slides, and how firmly they resist sliding sideways. With
+ * the downforce's added load, enough for the game's hardest corners at top speed; without it, a slow car slides down a wall
+ * ride's face.
+ */
+const GRIP = 2,
   SIDE_STIFFNESS = 2;
+/**
+ * How many times the road's push on the tyres they can turn into drive or braking. On level road that is the game's full
+ * acceleration and braking; where the road presses less (over a crest, up a loop too slowly), less.
+ */
+const TRACTION = 3.2;
+/** The air's push onto the road at AIR_SPEED, in g: its weight again, so the tyres grip as on a road under twice gravity. */
+const DOWNFORCE = 1;
+/** How hard a wall drags on a car sliding along it. */
+const WALL_FRICTION = 0.3;
+/** The radius of the rods down the car's sides that meet the walls, in metres. */
+const BUMPER_RADIUS = 0.2;
+/** How fast a wall swings the nose of a car pressed against it along itself: radians a second per radian it points in. */
+const WALL_SWING = 6;
+/** A car on its roof or side rolls back onto its wheels after this long, in seconds, at this rate, in radians a second. */
+const RIGHT_AFTER = 0.6,
+  RIGHT_RATE = 5;
 /** Between the front wheels and the rear: the length that turns the steering into the car's turn. */
 const WHEELBASE = WHEELS[0].z - WHEELS[2].z;
 
@@ -79,7 +100,14 @@ const euler = new THREE.Euler(),
   side = new THREE.Vector3(),
   curve = new THREE.Vector3(),
   gravity = new THREE.Vector3(0, -GRAVITY, 0),
-  origin = new THREE.Vector3();
+  origin = new THREE.Vector3(),
+  spot = new THREE.Vector3(),
+  spinBefore = new THREE.Vector3(),
+  aim = new THREE.Vector3(),
+  wallNormal = new THREE.Vector3(),
+  built = new THREE.Quaternion(),
+  turn = new THREE.Quaternion(),
+  unrolled: Unrolled = { s: 0, lat: 0, x: 0, y: 0, z: 0, free: false };
 
 /** A track's Rapier world: the track's solid shapes, the grass and the car. */
 export interface CarWorld {
@@ -87,6 +115,12 @@ export interface CarWorld {
   chassis: RigidBody;
   vehicle: DynamicRayCastVehicleController;
   track: Track;
+  /** The car's body, and the rods out to the wheels down its sides that meet the walls. */
+  shell: Collider;
+  bumpers: Collider[];
+  /** How long the car has lain off its wheels on its roof or side, in seconds; and whether it is rolling back onto them. */
+  stuck: number;
+  righting: boolean;
   /** Whether the wheels stand on this: the road and the grass, not the walls. */
   drivable: (collider: Collider) => boolean;
   free(): void;
@@ -95,11 +129,15 @@ export interface CarWorld {
 export function buildWorld(R: Rapier, track: Track): CarWorld {
   const world = new R.World({ x: 0, y: -GRAVITY, z: 0 });
   world.timestep = STEP;
+  // Two passes of the contact solver inside each of its iterations, not one: with one, a car pressed hard along a wall (round
+  // the outside of a fast turn) sinks centimetres into its face, catches on the seams between its pieces, and is held back to
+  // a third of its speed while still moving at full speed.
+  world.integrationParameters.numInternalPgsIterations = 2;
   const ground = world.createRigidBody(R.RigidBodyDesc.fixed());
   const drivable = new Set<number>();
   for (const mesh of trackMeshes(track)) {
     const collider = world.createCollider(
-      R.ColliderDesc.trimesh(mesh.vertices, mesh.indices, R.TriMeshFlags.FIX_INTERNAL_EDGES)
+      R.ColliderDesc.trimesh(mesh.vertices, mesh.indices, mesh.drivable ? R.TriMeshFlags.FIX_INTERNAL_EDGES : undefined)
         .setFriction(0.9)
         .setCollisionGroups(mesh.drivable ? GROUPS.road : GROUPS.wall),
       ground,
@@ -115,11 +153,13 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
   // The weight sits low, close to where the tyres meet the road, as arcade racers set it: with the tyres' racing grip a higher
   // weight would tip the car onto its side in every hard corner. Heavier against roll than its box alone, for the same reason.
   const inertia = { x: (MASS / 12) * (4 * BOX.y ** 2 + 4 * BOX.z ** 2) * 2, y: (MASS / 12) * (4 * BOX.x ** 2 + 4 * BOX.z ** 2), z: (MASS / 12) * (4 * BOX.x ** 2 + 4 * BOX.y ** 2) * 4 };
-  world.createCollider(
+  const shell = world.createCollider(
     R.ColliderDesc.cuboid(BOX.x, BOX.y, BOX.z)
       .setTranslation(0, BOX.high - RIDE, 0)
-      // A body sliding on the road or along a wall glides: it is the tyres that grip, not the bodywork.
+      // A body sliding on the road or along a wall glides: it is the tyres that grip, not the bodywork. Its own slipperiness
+      // wins over the road's and the walls' grip (Rapier otherwise averages the two).
       .setFriction(0.05)
+      .setFrictionCombineRule(R.CoefficientCombineRule.Min)
       .setRestitution(0.05)
       .setCollisionGroups(GROUPS.body)
       .setMassProperties(MASS, { x: 0, y: WEIGHT_HIGH - BOX.high, z: 0 }, inertia, { w: 1, x: 0, y: 0, z: 0 }),
@@ -129,14 +169,22 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
   // own physics keeps out of the walls), stops them at a wall as the body is stopped. It meets the walls only, never the road,
   // so it can sit at the height of the car's weight: a wall's push then goes through the weight and cannot lever the car over,
   // however hard it scrapes along it.
-  world.createCollider(
-    R.ColliderDesc.cuboid(CAR_HALF_WIDTH, 0.2, CAR_HALF_LENGTH)
-      .setTranslation(0, WEIGHT_HIGH - RIDE, 0)
-      .setDensity(0)
-      .setFriction(0.05)
-      .setRestitution(0.05)
-      .setCollisionGroups(GROUPS.bumper),
-    chassis,
+  // Down each side, a rounded rod: round, it slides along a wall's face over the seams between the pieces of its mesh, where
+  // a box's corners would catch on them.
+  const along = { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 };
+  const bumpers = [-1, 1].map((sideOf) =>
+    world.createCollider(
+      R.ColliderDesc.capsule(CAR_HALF_LENGTH - BUMPER_RADIUS, BUMPER_RADIUS)
+        .setTranslation(sideOf * (CAR_HALF_WIDTH - BUMPER_RADIUS), WEIGHT_HIGH - RIDE, 0)
+        .setRotation(along)
+        .setDensity(0)
+        // Scraping a wall costs speed, as it does in the game's own physics.
+        .setFriction(WALL_FRICTION)
+        .setFrictionCombineRule(R.CoefficientCombineRule.Min)
+        .setRestitution(0.05)
+        .setCollisionGroups(GROUPS.bumper),
+      chassis,
+    ),
   );
   const vehicle = world.createVehicleController(chassis);
   vehicle.indexUpAxis = 1;
@@ -160,6 +208,10 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
     chassis,
     vehicle,
     track,
+    shell,
+    bumpers,
+    stuck: 0,
+    righting: false,
     drivable: (collider: Collider) => drivable.has(collider.handle),
     free() {
       world.free();
@@ -167,14 +219,35 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
   };
 }
 
-/** Puts the car where the game's car body stands, at rest: its middle at ride height over the body's origin. */
+/**
+ * Puts the car where the game's car body stands, at rest: its middle at ride height over the body's origin. The body is on the
+ * unrolled course (see mapping.ts); the car goes on the road as built, in a loop or on a wall ride turned with it.
+ */
 export function placeCar(w: CarWorld, body: CarBody) {
+  const { track } = w;
   quat.setFromEuler(euler.set(-body.pitch, body.yaw, -body.roll, "YXZ"));
-  origin.set(0, RIDE, 0).applyQuaternion(quat).add(new THREE.Vector3(body.x, body.y, body.z));
+  origin.set(0, RIDE, 0).applyQuaternion(quat).add(spot.set(body.x, body.y, body.z));
+  // A free car's pose is already the world's (see mapping.ts).
+  if (body.free) {
+    built.copy(quat);
+    turn.identity();
+  } else {
+    build(track, origin.x, origin.y, origin.z, body.s, origin);
+    buildTurn(track, body.s, quat, built);
+    turnOf(track, body.s, turn);
+  }
   w.chassis.setTranslation(origin, true);
-  w.chassis.setRotation(quat, true);
-  w.chassis.setLinvel({ x: body.vx, y: body.vy, z: body.vz }, true);
+  w.chassis.setRotation(built, true);
+  spot.set(body.vx, body.vy, body.vz).applyQuaternion(turn);
+  w.chassis.setLinvel(spot, true);
   w.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  w.stuck = 0;
+  w.righting = false;
+}
+
+/** The turn from the unrolled course to the road as built at s: none off loops and wall rides. */
+function turnOf(track: Track, s: number, out: THREE.Quaternion) {
+  return buildTurn(track, s, out.identity(), out);
 }
 
 /**
@@ -193,13 +266,20 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   forward.set(0, 0, 1).applyQuaternion(quat);
   const velocity = chassis.linvel();
   const speedBefore = Math.hypot(velocity.x, velocity.y, velocity.z),
-    fallBefore = velocity.y;
+    // Falling, on the unrolled course: onto the road, wherever it is turned.
+    fallBefore = body.vy;
   const along = velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z;
   let wheelsDown = 0;
   for (let i = 0; i < WHEELS.length; i++) if (vehicle.wheelIsInContact(i)) wheelsDown++;
   const grounded = wheelsDown > 0;
 
-  if (grounded) {
+  const righting = selfRight(w, wheelsDown);
+  if (grounded && !righting) {
+    // Downforce: the air presses a fast car onto the road it is on, in proportion to the square of its speed, and so the
+    // tyres grip harder. Only with its wheels on the road: in the air, the car flies as it would without it.
+    up.set(0, 1, 0).applyQuaternion(quat);
+    const press = -MASS * GRAVITY * DOWNFORCE * (along / AIR_SPEED) ** 2 * (wheelsDown / WHEELS.length) * dt;
+    chassis.applyImpulse({ x: up.x * press, y: up.y * press, z: up.z * press }, true);
     // The game's own drive, as a change of speed along the nose this step.
     const slick = track.onNoGrip(body.s),
       dead = track.onEngineOff(body.s),
@@ -209,8 +289,12 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     else v -= v * (slick ? 0.08 : dead ? 0.1 : 0.35) * dt;
     const brakes = slick ? 0.2 : 1;
     if (brake > 0 && (v > 1 || !dead)) v = v > 1 ? v - 70 * brakes * brake * dt : Math.max(v - 26 * brakes * brake * dt, -22);
-    // Pushed through the share of the wheels on the ground, so a car on two wheels drives on half its grip.
-    const push = (v - along) * MASS * (wheelsDown / WHEELS.length);
+    // Only as hard as the tyres can grip: in proportion to how hard the road presses them, so a car on two wheels drives on half
+    // its grip, and one too slow to be held to a loop's roof or a wall ride's face cannot drive itself up it, and falls.
+    let load = 0;
+    for (let i = 0; i < WHEELS.length; i++) if (vehicle.wheelIsInContact(i)) load += vehicle.wheelSuspensionForce(i) ?? 0;
+    const most = (TRACTION * load * dt) / MASS,
+      push = Math.max(-most, Math.min(most, v - along)) * MASS;
     chassis.applyImpulse({ x: forward.x * push, y: forward.y * push, z: forward.z * push }, true);
   }
   // Steering: the car turns at the game's own rate for its speed, as it does in the game's own physics (an arcade racer's
@@ -221,13 +305,29 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     yawRate = -steer * rate * Math.max(-1, Math.min(1, along / 14)),
     angle = Math.min(0.6, Math.atan((rate * Math.min(1, speed / 14) * WHEELBASE) / Math.max(speed, 0.5)));
   for (let i = 0; i < WHEELS.length; i++) vehicle.setWheelSteering(i, WHEELS[i].front ? -steer * angle * Math.sign(along || 1) : 0);
-  if (grounded) {
+  if (righting) {
+    // Rolling back onto its wheels: neither the driver nor the air turns it.
+  } else if (grounded) {
     // The turn about the car's own up, set to the steering's; how it pitches stays the physics'.
     up.set(0, 1, 0).applyQuaternion(quat);
     const share = wheelsDown / WHEELS.length,
       spin = chassis.angvel(),
-      around = spin.x * up.x + spin.y * up.y + spin.z * up.z,
-      change = (yawRate - around) * share;
+      around = spin.x * up.x + spin.y * up.y + spin.z * up.z;
+    // Against a wall, the wall swings the nose along itself, as a real one does when it takes the car's front corner, and the
+    // steering cannot turn it back in: else the tyres drive the car on into the wall's face. Steering away is the driver's.
+    let turnTo = yawRate;
+    if (wallFacing(w, wallNormal)) {
+      side.crossVectors(up, forward);
+      wallNormal.addScaledVector(up, -wallNormal.dot(up));
+      if (wallNormal.lengthSq() > 1e-6) {
+        wallNormal.normalize();
+        const away = Math.sign(side.dot(wallNormal)),
+          into = Math.max(0, -forward.dot(wallNormal));
+        // On top of how it is turning already: round a turn tighter than the car can steer, the wall turns it with itself.
+        turnTo = away * Math.max(away * yawRate, away * around + WALL_SWING * Math.asin(Math.min(1, into)));
+      }
+    }
+    const change = (turnTo - around) * share;
     let x = spin.x + up.x * change,
       y = spin.y + up.y * change,
       z = spin.z + up.z * change;
@@ -262,18 +362,22 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     }
     chassis.setAngvel({ x, y, z }, true);
   } else airborne(w, body, velocity, speedBefore, pressed);
-  // Back on the ground, the air brake lets go.
+  // Back on the ground, the air brake lets go, and a car rolling back onto its wheels is on them.
   if (grounded) body.locked = false;
   body.braking = pressed;
 
   vehicle.updateVehicle(dt, undefined, undefined, w.drivable);
+  const turning = chassis.angvel();
+  spinBefore.set(turning.x, turning.y, turning.z);
   world.step();
+  // On its wheels, or just off them: a car flying into a wall from a jump is the wall's to tumble.
+  if (grounded || (!body.free && body.y - track.ground(body.s, body.lat) < 0.6)) keepUpright(w, spinBefore);
   readCar(w, body);
 
   // What the step did, for the sounds, effects and race.
   const after = chassis.linvel();
-  report.speed = Math.hypot(after.x, after.z);
-  report.rolling = after.x * Math.sin(body.yaw) + after.z * Math.cos(body.yaw);
+  report.speed = Math.hypot(body.vx, body.vz);
+  report.rolling = body.vx * Math.sin(body.yaw) + body.vz * Math.cos(body.yaw);
   if (!grounded && body.grounded) {
     report.impact = Math.max(0, -fallBefore);
     report.landed = report.impact > 8;
@@ -289,6 +393,83 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   body.touching = touching;
   turbo(body, track, report);
   return report;
+}
+
+/**
+ * Whether the car's bumper is on a wall, and the way the wall pushes it (out of the wall, into `out`).
+ */
+function wallFacing(w: CarWorld, out: THREE.Vector3) {
+  const { world, bumpers } = w;
+  out.set(0, 0, 0);
+  for (const bumper of bumpers)
+    world.contactPairsWith(bumper, (other) =>
+      world.contactPair(bumper, other, (manifold, flipped) => {
+        if (manifold.numContacts() === 0) return;
+        // The manifold's normal points from its first shape to its second: from the wall into the car when they are the other way round.
+        const n = manifold.normal(),
+          sign = flipped ? 1 : -1;
+        out.x += n.x * sign;
+        out.y += n.y * sign;
+        out.z += n.z * sign;
+      }),
+    );
+  return out.lengthSq() > 0;
+}
+
+/**
+ * A car on its wheels scraping a wall: the wall slows it and swings its nose, but does not tip it. The game's walls stand
+ * straight up while the road leans into its banked turns, so a wall meets the car's bumper at its lower edge, off its weight,
+ * and would roll it over onto its roof: so while the bumper is on a wall, the step leaves the car's roll and pitch as they were.
+ */
+function keepUpright(w: CarWorld, before: THREE.Vector3) {
+  const { chassis } = w;
+  if (!wallFacing(w, wallNormal)) return;
+  const r = chassis.rotation(),
+    spin = chassis.angvel();
+  quat.set(r.x, r.y, r.z, r.w);
+  up.set(0, 1, 0).applyQuaternion(quat);
+  // The new turning about the car's own up (its yaw), with the turning about its other axes kept from before the step.
+  const around = spin.x * up.x + spin.y * up.y + spin.z * up.z,
+    was = before.dot(up);
+  chassis.setAngvel({ x: before.x + up.x * (around - was), y: before.y + up.y * (around - was), z: before.z + up.z * (around - was) }, true);
+}
+
+/**
+ * A car that has landed on its roof or its side and lies there, its body on the road or the grass and not on its wheels, rolls
+ * itself back onto them after a moment, as arcade racers' cars do, rather than leave the race stuck. Returns whether it is
+ * doing so. A car resting anywhere rests on something near level: it stands up the sky's way.
+ */
+function selfRight(w: CarWorld, wheelsDown: number) {
+  const { chassis, world, shell } = w;
+  const r = chassis.rotation();
+  quat.set(r.x, r.y, r.z, r.w);
+  up.set(0, 1, 0).applyQuaternion(quat);
+  forward.set(0, 0, 1).applyQuaternion(quat);
+  aim.set(0, 1, 0);
+  const upright = up.dot(aim);
+  if (!w.righting) {
+    let lying = false;
+    if (wheelsDown < 2 && upright < 0.5)
+      world.contactPairsWith(shell, (other) => {
+        if (w.drivable(other)) world.contactPair(shell, other, (manifold) => void (lying ||= manifold.numContacts() > 0));
+      });
+    w.stuck = lying ? w.stuck + STEP : 0;
+    if (w.stuck < RIGHT_AFTER) return false;
+    w.righting = true;
+    // A hop off the ground, to roll over in.
+    chassis.applyImpulse({ x: 0, y: MASS * 4, z: 0 }, true);
+  }
+  if (upright > 0.95) {
+    w.righting = false;
+    w.stuck = 0;
+    return false;
+  }
+  // Rolls (or pitches) the shortest way round to stand up, about the axis between its up and the way up.
+  lever.crossVectors(up, aim);
+  if (lever.lengthSq() < 1e-6) lever.copy(forward);
+  lever.normalize().multiplyScalar(RIGHT_RATE);
+  chassis.setAngvel(lever, true);
+  return true;
 }
 
 /**
@@ -352,36 +533,46 @@ function airborne(w: CarWorld, body: CarBody, velocity: { x: number; y: number; 
   chassis.setAngvel({ x, y, z }, true);
 }
 
-/** Reads the car out of its Rapier world into the game's car body: its origin, angles, velocity and place on the road. */
+/**
+ * Reads the car out of its Rapier world into the game's car body: its origin, angles, velocity and place on the road, taken
+ * from the road as built back onto the unrolled course the rest of the game works in.
+ */
 export function readCar(w: CarWorld, body: CarBody) {
   const { chassis, vehicle, track } = w;
   const p = chassis.translation(),
     r = chassis.rotation(),
     v = chassis.linvel();
-  quat.set(r.x, r.y, r.z, r.w);
-  origin.set(0, -RIDE, 0).applyQuaternion(quat).add(new THREE.Vector3(p.x, p.y, p.z));
+  built.set(r.x, r.y, r.z, r.w);
+  origin.set(0, -RIDE, 0).applyQuaternion(built).add(spot.set(p.x, p.y, p.z));
+  const where = unroll(track, origin.x, origin.y, origin.z, body.s, unrolled, body.free);
+  if (where.free) quat.copy(built);
+  else unrollTurn(track, where.s, built, quat);
+  body.free = where.free;
   euler.setFromQuaternion(quat, "YXZ");
-  body.x = origin.x;
-  body.y = origin.y;
-  body.z = origin.z;
+  body.x = where.x;
+  body.y = where.y;
+  body.z = where.z;
   // The game's heading runs on past ±π as the car turns round and round: kept continuous, not wrapped.
   body.yaw += Math.atan2(Math.sin(euler.y - body.yaw), Math.cos(euler.y - body.yaw));
   body.pitch = -euler.x;
   body.roll = -euler.z;
-  body.vx = v.x;
-  body.vy = v.y;
-  body.vz = v.z;
+  if (where.free) turn.identity();
+  else turnOf(track, where.s, turn).invert();
+  spot.set(v.x, v.y, v.z).applyQuaternion(turn);
+  body.vx = spot.x;
+  body.vy = spot.y;
+  body.vz = spot.z;
   let down = false;
   for (let i = 0; i < WHEELS.length; i++) down ||= vehicle.wheelIsInContact(i);
   body.grounded = down;
-  const spot = track.locate(body.x, body.z, body.s);
-  body.s = spot.s;
-  body.lat = spot.lat;
+  body.s = where.s;
+  body.lat = where.lat;
 }
 
 /** Turbo pads boost the car as they do in the game's own physics, driving along their arrows. */
 function turbo(body: CarBody, track: Track, report: StepReport) {
-  if (body.grounded) {
+  // Off the road, on the grass, there are no pads under it.
+  if (body.grounded && !body.free) {
     const surge = track.onRedTurbo(body.s, body.lat),
       inTurbo = surge || track.onTurbo(body.s, body.lat);
     const heading = Math.atan2(Math.sin(body.yaw), Math.cos(body.yaw));

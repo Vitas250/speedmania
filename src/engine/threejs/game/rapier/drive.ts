@@ -19,14 +19,14 @@ export function loadRapier() {
 
 /**
  * The game's drive (see drive.ts), with the car driven by Rapier instead of the game's own physics: the same steps of STEP,
- * the same clock, the same car body for the rest of the game to read. Until Rapier has loaded, and on tracks with loops or wall
- * rides (still the game's own physics, for now), it drives exactly as the game's own drive does.
+ * the same clock, the same car body for the rest of the game to read. Until Rapier has loaded, it drives exactly as the game's
+ * own drive does.
  */
 export function createRapierDrive(body: CarBody) {
   const classic = createDrive(body);
   const POSE = ["x", "y", "z", "yaw", "pitch", "roll", "s"] as const;
   const shown = classic.shown,
-    before = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, s: 0 },
+    before = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, s: 0, free: false },
     step = createReport(),
     report = createReport();
   let R: Rapier | null = null,
@@ -36,7 +36,7 @@ export function createRapierDrive(body: CarBody) {
     clock = 0;
   void loadRapier().then((rapier) => void (R = rapier));
 
-  const active = (track: Track) => R !== null && !track.warped;
+  const active = (track: Track) => R !== null;
   /** The car's world for this track, built when the track changes. */
   const worldFor = (track: Track) => {
     if (car?.track !== track) {
@@ -78,6 +78,7 @@ export function createRapierDrive(body: CarBody) {
       report.crash = report.impact = 0;
       for (; steps * STEP <= clock; steps++) {
         for (const key of POSE) before[key] = body[key];
+        before.free = body.free;
         stepCarWorld(w, body, steer, accel, brake, step, pressed);
         report.speed = step.speed;
         report.rolling = step.rolling;
@@ -88,7 +89,9 @@ export function createRapierDrive(body: CarBody) {
         report.crash = Math.max(report.crash, step.crash);
         each?.(before.s, steps * STEP);
       }
-      const t = clock / STEP - (steps - 1);
+      // Between a pose on the unrolled course and a free one in the world (see mapping.ts) there is nothing to blend: it is shown
+      // where it is.
+      const t = before.free === body.free ? clock / STEP - (steps - 1) : 1;
       for (const key of POSE) shown[key] = before[key] + (body[key] - before[key]) * t;
       // Angles pass through ±π: shown the short way round, not spun the long way.
       shown.yaw = before.yaw + wrap(body.yaw - before.yaw) * t;

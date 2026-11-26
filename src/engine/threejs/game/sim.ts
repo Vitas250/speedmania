@@ -37,7 +37,7 @@ import { createFollowCamera } from "./followCamera.ts";
 import { createFrame, createTrack, type TrackPoint } from "./track.ts";
 import { createTrackMeshes } from "./trackMeshes.ts";
 import { setCloudQuality } from "./clouds.ts";
-import { createGrassField } from "./grass.ts";
+import { GROUND_Y, createGrassField } from "./grass.ts";
 import { createRoadEnvironment } from "./roadEnvironment.ts";
 import { setStandEnvironment } from "./standMetal.ts";
 import { TRACKS, isUnlocked, trackDef } from "./tracks.ts";
@@ -572,7 +572,8 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     upward = new THREE.Vector3(0, 1, 0);
   /** Puts an object posed on the unrolled course, its rotation already set, in its place on the road as built. */
   function standOnTrack(object: THREE.Object3D, x: number, y: number, z: number) {
-    if (!track.warped) object.position.set(x, y, z);
+    // A free car (off the road beside a loop or under a wall ride) is posed in the world as it is.
+    if (!track.warped || body.free) object.position.set(x, y, z);
     else {
       const s = track.lift(x, y, z, shown.s, object.position);
       if (track.special(s)) {
@@ -589,15 +590,17 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
   function placeCar() {
     car.group.rotation.set(-shown.pitch, shown.yaw, -shown.roll, "YXZ");
     standOnTrack(car.group, shown.x, shown.y, shown.z);
-    // The contact shadows lie on the road under the car, at the road's own angle there, whatever the car does in the air.
-    const ground = track.ground(shown.s, body.lat);
+    // The contact shadows lie on the road under the car, at the road's own angle there, whatever the car does in the air; under
+    // a free car, on the grass.
+    const free = body.free,
+      ground = free ? GROUND_Y : track.ground(shown.s, body.lat);
     track.at(shown.s, under);
     const tx = Math.sin(under.heading),
       tz = Math.cos(under.heading),
       fx = Math.sin(shown.yaw),
       fz = Math.cos(shown.yaw);
-    const pitch = Math.atan(under.slope * (fx * tx + fz * tz) + under.tanBank * (-fx * tz + fz * tx));
-    const roll = Math.atan(under.slope * (-fz * tx + fx * tz) + under.tanBank * (fz * tz + fx * tx));
+    const pitch = free ? 0 : Math.atan(under.slope * (fx * tx + fz * tz) + under.tanBank * (-fx * tz + fz * tx));
+    const roll = free ? 0 : Math.atan(under.slope * (-fz * tx + fx * tz) + under.tanBank * (fz * tz + fx * tx));
     contact.group.rotation.set(-pitch, shown.yaw, -roll, "YXZ");
     standOnTrack(contact.group, shown.x, ground, shown.z);
     // Each tire's patch: straight down from its wheel to the road, lying at the road's own angle at that spot.
@@ -607,6 +610,11 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
       const { x: ox, z: oz } = tire.userData.offset as THREE.Vector3;
       const wx = shown.x + ox * cos + oz * sin,
         wz = shown.z - ox * sin + oz * cos;
+      if (free) {
+        tire.rotation.set(0, shown.yaw, 0, "YXZ");
+        standOnTrack(tire, wx, GROUND_Y, wz);
+        continue;
+      }
       const hit = track.locate(wx, wz, shown.s);
       track.at(hit.s, under);
       // The rise of a ramp counts in the road's slope there.
@@ -1035,7 +1043,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
       aimSun(sun, followed.position, sunRace);
       return;
     }
-    const ratio = followCamera(dt, driveView, shown.x, shown.y, shown.z, shown.yaw, speed, car.group, track.warped ? rideRoad : null);
+    const ratio = followCamera(dt, driveView, shown.x, shown.y, shown.z, shown.yaw, speed, car.group, track.warped && !body.free ? rideRoad : null);
     // A crash shakes the view and settles in under half a second.
     if (jolt > 0 && dt > 0) {
       camera.position.x += (Math.random() - 0.5) * jolt * 0.6;
