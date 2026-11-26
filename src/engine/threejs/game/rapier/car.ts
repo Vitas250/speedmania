@@ -66,19 +66,15 @@ const GROUPS = {
 /** How high the car's weight sits above the bottom of its wheels, in metres. */
 const WEIGHT_HIGH = 0.12;
 /**
- * The tyres' grip: how many times the load each can take before it slides, and how firmly they resist sliding sideways. With
- * the downforce's added load, enough for the game's hardest corners at top speed; without it, a slow car slides down a wall
- * ride's face.
+ * The tyres' grip, a racing tyre's: how many times the road's push on them they can turn into drive, braking and cornering,
+ * all three together (see stepCarWorld); and how firmly they resist sliding sideways. With the downforce's added load, about
+ * the game's own cornering at every speed; on a wall ride, only so much of it is left over from holding the car up against
+ * gravity, and a slow car's is not enough.
  */
-const GRIP = 2,
+const GRIP = 1.7,
   SIDE_STIFFNESS = 2;
-/**
- * How many times the road's push on the tyres they can turn into drive or braking. On level road that is the game's full
- * acceleration and braking; where the road presses less (over a crest, up a loop too slowly), less.
- */
-const TRACTION = 2.2;
-/** The air's push onto the road at AIR_SPEED, in g: its weight again, so the tyres grip as on a road under twice gravity. */
-const DOWNFORCE = 1;
+/** The air's push onto the road at AIR_SPEED (300 km/h), in g, growing with the square of speed: a racing car's. */
+const DOWNFORCE = 0.8;
 /** The springs are preloaded for up to this many g of load beyond the car's weight. */
 const LEVEL_MOST = 20,
   /** How fast the preload is trimmed to hold the car at its ride height: share per second per metre off it. */
@@ -294,6 +290,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   for (let i = 0; i < WHEELS.length; i++) if (vehicle.wheelIsInContact(i)) wheelsDown++;
   const grounded = wheelsDown > 0;
 
+  let sideGrip = 0;
   if (grounded) {
     // Downforce: the air presses a fast car onto the road it is on, in proportion to the square of its speed, and so the
     // tyres grip harder. Only with its wheels on the road: in the air, the car flies as it would without it.
@@ -304,18 +301,27 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     const slick = track.onNoGrip(body.s),
       dead = track.onEngineOff(body.s),
       top = body.boost > 0 ? (body.surge ? SUPER_TOP : BOOST_TOP) : TOP;
-    let v = along;
+    let v = along,
+      drag = 0;
     if (accel > 0 && !dead) v += accel * (body.boost > 0 ? (body.surge ? 95 : 70) : 46) * (slick ? 0.3 : 1) * Math.max(0, 1 - v / top) * dt;
-    else v -= v * (slick ? 0.08 : dead ? 0.1 : 0.35) * dt;
+    // Coasting, the air and the rolling tyres slow it: not the tyres' grip, which it does not use.
+    else drag = v * (slick ? 0.08 : dead ? 0.1 : 0.35) * dt;
     const brakes = slick ? 0.2 : 1;
     if (brake > 0 && (v > 1 || !dead)) v = v > 1 ? v - 70 * brakes * brake * dt : Math.max(v - 26 * brakes * brake * dt, -22);
-    // Only as hard as the tyres can grip: in proportion to how hard the road presses them, so a car on two wheels drives on half
-    // its grip, and one too slow to be held to a loop's roof or a wall ride's face cannot drive itself up it, and falls.
+    // The tyres' grip, all told: in proportion to how hard the road presses them, so a car on two wheels has half of it, and
+    // one too slow to be held to a loop's roof or a wall ride's face cannot drive itself up it, and falls. The drive and the
+    // brakes take what they need of it first, up to all of it; what is left holds the car sideways (Rapier's tyre friction,
+    // set to it) and turns it.
     let load = 0;
     for (let i = 0; i < WHEELS.length; i++) if (vehicle.wheelIsInContact(i)) load += vehicle.wheelSuspensionForce(i) ?? 0;
-    const most = (TRACTION * load * dt) / MASS,
-      push = Math.max(-most, Math.min(most, v - along)) * MASS;
+    const grip = (GRIP * load) / MASS,
+      most = grip * dt,
+      change = Math.max(-most, Math.min(most, v - along)),
+      push = (change - drag) * MASS;
     chassis.applyImpulse({ x: forward.x * push, y: forward.y * push, z: forward.z * push }, true);
+    const used = Math.abs(change) / dt;
+    sideGrip = Math.sqrt(Math.max(0, grip * grip - used * used));
+    for (let i = 0; i < WHEELS.length; i++) vehicle.setWheelFrictionSlip(i, grip > 0 ? (GRIP * sideGrip) / grip : GRIP);
   }
   // Steering: the car turns at the game's own rate for its speed, as it does in the game's own physics (an arcade racer's
   // steering: the tyres point where the car turns and grip it round, they do not slide it into a spin). The front wheels
@@ -333,7 +339,17 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
       around = spin.x * up.x + spin.y * up.y + spin.z * up.z;
     // Against a wall, the wall swings the nose along itself, as a real one does when it takes the car's front corner, and the
     // steering cannot turn it back in: else the tyres drive the car on into the wall's face. Steering away is the driver's.
+    // Only as sharp a turn as the grip left over can hold the car round, with gravity's pull across the road (on a wall ride,
+    // down its face) helping the turn one way and taking grip the other. Gravity stronger than the grip: the car turns only as
+    // the driver steers it, and slides.
+    side.crossVectors(up, forward);
+    const pull = -GRAVITY * side.y;
     let turnTo = yawRate;
+    if (speed > 3) {
+      const one = (pull - sideGrip) / along,
+        other = (pull + sideGrip) / along;
+      turnTo = Math.max(Math.min(one, other, 0), Math.min(Math.max(one, other, 0), yawRate));
+    }
     if (wallFacing(w, wallNormal)) {
       side.crossVectors(up, forward);
       wallNormal.addScaledVector(up, -wallNormal.dot(up));
