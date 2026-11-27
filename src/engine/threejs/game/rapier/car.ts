@@ -45,6 +45,16 @@ const ANTI_ROLL = 12,
   ANTI_PITCH = 8,
   PITCH_SPRING = 9;
 /**
+ * The anti-roll bars (and a wall's push kept from tipping the car, see keepUpright) hold the car to the road only as firmly as
+ * the road presses on its tyres: fully from this push of its springs up, less below, not at all with its wheels touching but
+ * carrying nothing. A car going light (stopped on a wall ride's steep face, propped on its nose against a barrier) is
+ * gravity's to tip and topple, as a real one is; a car pressed on by its speed is held. `load` is a share of the car's weight,
+ * by how far its springs are squeezed (a car at rest on level ground squeezes them by SAG). Only slow: from `fast` m/s (90 km/h) up, they hold
+ * fully, as they always did, and between `slow` and `fast` they go over to it: at speed a car goes light for a moment over
+ * every crest and kerb, and held less there it would trip and roll.
+ */
+const HOLD = { load: 0.5, slow: 12, fast: 25 };
+/**
  * The air on a flying car: at AIR_SPEED (m/s, about 300 km/h) it swings the nose toward the way the car is flying with
  * AIR_SWING (radians a second, a second, per radian off), settling in about a second; slower, less, with the square of speed.
  */
@@ -729,6 +739,12 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     held += force * surface[i];
   }
   const grips = load > 0 ? held / load : 1;
+  // How firmly the road presses on the tyres, for the anti-roll bars, slow (see HOLD).
+  // The springs' squeeze: each carries a quarter of the car's weight squeezed by SAG.
+  let squeeze = 0;
+  for (let i = 0; i < WHEELS.length; i++)
+    if (vehicle.wheelIsInContact(i)) squeeze += Math.max(0, (vehicle.wheelSuspensionRestLength(i) ?? 0) - (vehicle.wheelSuspensionLength(i) ?? 0));
+  const planted = Math.max(Math.min(1, squeeze / (4 * SAG * HOLD.load)), Math.min(1, Math.max(0, (speedBefore - HOLD.slow) / (HOLD.fast - HOLD.slow))));
   // How far the car's path is swung off its nose: positive, sliding to its right.
   up.set(0, 1, 0).applyQuaternion(quat);
   side.crossVectors(up, forward);
@@ -893,7 +909,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
       // How far the car leans off the road's angle, about its own nose (positive: it should turn that way to sit level).
       const lean = lever.crossVectors(up, normal).dot(forward),
         rolling = x * forward.x + y * forward.y + z * forward.z,
-        fix = (lean * ROLL_SPRING - rolling) * (1 - Math.exp(-ANTI_ROLL * share * dt));
+        fix = (lean * ROLL_SPRING - rolling) * (1 - Math.exp(-ANTI_ROLL * share * planted * dt));
       x += forward.x * fix;
       y += forward.y * fix;
       z += forward.z * fix;
@@ -903,7 +919,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
         side.crossVectors(up, forward);
         const tilt = lever.crossVectors(up, normal).dot(side),
           pitching = x * side.x + y * side.y + z * side.z,
-          level = (tilt * PITCH_SPRING - pitching) * (1 - Math.exp(-ANTI_PITCH * share * dt));
+          level = (tilt * PITCH_SPRING - pitching) * (1 - Math.exp(-ANTI_PITCH * share * planted * dt));
         x += side.x * level;
         y += side.y * level;
         z += side.z * level;
@@ -928,7 +944,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   pushOffWalls(track, chassis, RIDE, MASS, w.inertia, body.s, body.free ? NaN : body.lat, w.wall);
   world.step();
   // On its wheels, or just off them: a car flying into a wall from a jump is the wall's to tumble.
-  if ((grounded || (!body.free && body.y - track.ground(body.s, body.lat) < 0.6)) && speedBefore > ARCADE.from) keepUpright(w, spinBefore);
+  if ((grounded || (!body.free && body.y - track.ground(body.s, body.lat) < 0.6)) && speedBefore > ARCADE.from) keepUpright(w, spinBefore, planted);
   readCar(w, body);
 
   // What the step did, for the sounds, effects and race.
@@ -1035,7 +1051,7 @@ function wallFacing(w: CarWorld, out: THREE.Vector3) {
  * straight up while the road leans into its banked turns, so a wall's push meets the leaning car off its weight, and would
  * roll it over onto its roof: so while a wall pushes it, the step leaves the car's roll and pitch as they were.
  */
-function keepUpright(w: CarWorld, before: THREE.Vector3) {
+function keepUpright(w: CarWorld, before: THREE.Vector3, planted: number) {
   const { chassis } = w;
   if (!wallFacing(w, wallNormal)) return;
   const r = chassis.rotation(),
@@ -1045,7 +1061,10 @@ function keepUpright(w: CarWorld, before: THREE.Vector3) {
   // The new turning about the car's own up (its yaw), with the turning about its other axes kept from before the step.
   const around = spin.x * up.x + spin.y * up.y + spin.z * up.z,
     was = before.dot(up);
-  chassis.setAngvel({ x: before.x + up.x * (around - was), y: before.y + up.y * (around - was), z: before.z + up.z * (around - was) }, true);
+  // As firmly as the tyres are pressed on the road (see HOLD): a car going light is the wall's to tip.
+  const kept = { x: before.x + up.x * (around - was), y: before.y + up.y * (around - was), z: before.z + up.z * (around - was) };
+  if (planted >= 1) chassis.setAngvel(kept, true);
+  else chassis.setAngvel({ x: spin.x + (kept.x - spin.x) * planted, y: spin.y + (kept.y - spin.y) * planted, z: spin.z + (kept.z - spin.z) * planted }, true);
 }
 
 /**

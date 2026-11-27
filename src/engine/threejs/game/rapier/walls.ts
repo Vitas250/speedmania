@@ -112,6 +112,14 @@ export function pushOffWalls(
   quat.set(r.x, r.y, r.z, r.w);
   inverse.copy(quat).invert();
   carUp.set(0, 1, 0).applyQuaternion(quat);
+  // Which side of each wall the car itself is on, by its centre: beyond a wall's middle, it is outside that wall (fallen over
+  // it onto the grass, say), and every point of it that meets the wall meets its outside face, however far one corner has
+  // dug in past the middle. Read point by point, a car lying against a wall's outside could have a corner pushed through to
+  // the road's side, flinging the whole car back over the wall.
+  const centre = chassis.translation();
+  let beyond = 0;
+  if (read(track, point.set(centre.x, centre.y, centre.z), hint, here, now) && Math.abs(now.lat) > track.half(now.s) + WALL / 2)
+    beyond = Math.sign(now.lat);
   const coming = new Map<number, number>();
   for (let round = 0; round < ROUNDS; round++)
     for (let side = 0; side < SIDES.length; side++)
@@ -131,7 +139,7 @@ export function pushOffWalls(
         // the road on the grass, say). It is pushed back out the way it came.
         if (!read(track, point, hint, here, now)) continue;
         const wallSide = Math.sign(now.lat),
-          outside = wallSide * now.lat > track.half(now.s) + WALL / 2;
+          outside = wallSide === beyond || wallSide * now.lat > track.half(now.s) + WALL / 2;
         if (!read(track, ahead, hint, where, then)) continue;
         const half = track.half(then.s),
           depth = outside

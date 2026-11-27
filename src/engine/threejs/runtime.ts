@@ -41,7 +41,8 @@ export function createThreeRuntime(host: HTMLElement, options: ThreeRuntimeOptio
   const scene = options.scene ?? new THREE.Scene();
   const camera = options.camera ?? new THREE.PerspectiveCamera(60, 1, 0.1, 100);
   // The canvas itself is not multisampled: anti-aliasing is done on the final picture, so it can be switched on and off.
-  const renderer = options.renderer ?? new THREE.WebGLRenderer({ antialias: false });
+  // With a stencil buffer: the tyres' marks use it to darken each spot of road only once (see skidMarks.ts).
+  const renderer = options.renderer ?? new THREE.WebGLRenderer({ antialias: false, stencil: true });
   const antialias = createAntialias(renderer);
   const doc = options.document ?? document;
   const target = options.window ?? window;
