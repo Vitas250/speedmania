@@ -13,7 +13,10 @@ import { unroll, type Unrolled } from "./mapping.ts";
  * curves, narrowings, loops and wall rides alike: so each point down the car's sides is taken onto the unrolled course
  * (mapping.ts), and where it would end the step past the face it is pushed back, with an impulse at that point. A real
  * barrier's push: it stops the corner going in, gives back a little of the speed it came in with, and drags along its face;
- * the car's own mass and turning inertia decide how the push moves and turns it. On Rapier's meshes the car's sides caught
+ * the car's own mass and turning inertia decide how the push moves it and swings its nose. It never tips the car: the push
+ * meets the car's side above its weight, and on a car pressed along a wall (a scrape, a drift along a turn's inside) that
+ * leaned it off the road, a little more each step, until the wheels on one side were in the road and those on the other
+ * in the wall. So the push turns the car only about its own up. On Rapier's meshes the car's sides caught
  * on the seams between triangles, now and then, and were flung off the wall.
  *
  * Rapier still has the walls for everything else: the car's body landing on a wall's top or flying into its outside.
@@ -51,6 +54,8 @@ const quat = new THREE.Quaternion(),
   normal = new THREE.Vector3(),
   slide = new THREE.Vector3(),
   twist = new THREE.Vector3(),
+  carUp = new THREE.Vector3(),
+  turnBy = new THREE.Vector3(),
   lift = new THREE.Vector3(),
   a = new THREE.Vector3(),
   b = new THREE.Vector3(),
@@ -106,6 +111,7 @@ export function pushOffWalls(
   const r = chassis.rotation();
   quat.set(r.x, r.y, r.z, r.w);
   inverse.copy(quat).invert();
+  carUp.set(0, 1, 0).applyQuaternion(quat);
   const coming = new Map<number, number>();
   for (let round = 0; round < ROUNDS; round++)
     for (let side = 0; side < SIDES.length; side++)
@@ -166,11 +172,7 @@ export function pushOffWalls(
         const give =
           (depth / STEP + (into < -BOUNCE_FROM ? -BOUNCE * into : 0)) *
           massAt(arm, normal, mass, inertia);
-        chassis.applyImpulseAtPoint(
-          { x: normal.x * give, y: normal.y * give, z: normal.z * give },
-          point,
-          true,
-        );
+        pushAt(normal, give);
         out.touching = true;
         out.push.addScaledVector(normal, give);
         // The face's drag on the point sliding along it, as much as its push can carry.
@@ -183,15 +185,28 @@ export function pushOffWalls(
           DRAG * give,
           sliding * massAt(arm, slide, mass, inertia),
         );
-        chassis.applyImpulseAtPoint(
-          { x: -slide.x * drag, y: -slide.y * drag, z: -slide.z * drag },
-          point,
-          true,
-        );
+        pushAt(slide, -drag);
       }
   return out;
 
-  /** The car's mass as a push at the arm along a direction meets it: what it takes to change that point's speed along it by 1 m/s. */
+  /**
+   * A push of `amount` along `way` at the point (the arm from the car's weight): it moves the car, and turns it only about its
+   * own up, never tipping it.
+   */
+  function pushAt(way: THREE.Vector3, amount: number) {
+    chassis.applyImpulse(
+      { x: way.x * amount, y: way.y * amount, z: way.z * amount },
+      true,
+    );
+    const spin = turnBy.crossVectors(arm, way).dot(carUp) * amount;
+    chassis.applyTorqueImpulse(
+      { x: carUp.x * spin, y: carUp.y * spin, z: carUp.z * spin },
+      true,
+    );
+  }
+
+  /** The car's mass as a push at the arm along a direction meets it: what it takes to change that point's speed along it by 1 m/s. Only
+   * about its up does the push turn it (see pushAt). */
   function massAt(
     lever: THREE.Vector3,
     along: THREE.Vector3,
@@ -199,13 +214,7 @@ export function pushOffWalls(
     I: { x: number; y: number; z: number },
   ) {
     twist.crossVectors(lever, along).applyQuaternion(inverse);
-    return (
-      1 /
-      (1 / m +
-        (twist.x * twist.x) / I.x +
-        (twist.y * twist.y) / I.y +
-        (twist.z * twist.z) / I.z)
-    );
+    return 1 / (1 / m + (twist.y * twist.y) / I.y);
   }
 }
 

@@ -1035,6 +1035,8 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     steerVisual += (steer - steerVisual) * (1 - Math.exp(-12 * dt));
     car.roll(wheelSpin, report.rolling, steerVisual);
     placeCar();
+    // The tyres' marks run right up to the tyres as drawn.
+    skidMarks.tip(car.group);
     return report.speed;
   }
 

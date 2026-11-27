@@ -51,6 +51,12 @@ const ANTI_ROLL = 12,
 const AIR_SPEED = 83,
   AIR_SWING = 30;
 /**
+ * A flying car's nose drops on below its flight as it falls: from the moment it leaves the ground, its nose aims `rate`
+ * (radians a second, 11°) further down every second, up to `most` (11°) below the way it flies. So the longer the fall, the
+ * steeper the nose, all the way down, rather than lying along a flight that only slowly bends over.
+ */
+const DIVE = { rate: 0.2, most: 0.2 };
+/**
  * What meets what: the road, the grass, a raised deck's underside and the scenery meet the car's body and its outline (the
  * outline's hull and floor); the walls meet its body (its sides meet the side walls' faces in walls.ts). No car meets another:
  * none of a car's shapes meets the car's own groups, so cars sharing a world pass through each other, as the other players'
@@ -278,6 +284,8 @@ export interface CarWorld {
   pathKnown: boolean;
   want: number;
   trim2: number;
+  /** How long the car has been flying, in seconds (see DIVE). */
+  airTime: number;
   /** The slip angle the drift is swinging the car to, eased (see DRIFT), in radians. */
   slipAim: number;
   /** The tyres' grip left over for turning, eased (see GRIP_EASE), in m/s². */
@@ -419,6 +427,7 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
     pathKnown: false,
     want: 0,
     trim2: 0,
+    airTime: 0,
     slipAim: 0,
     sideGrip: 0,
     strain: 0,
@@ -491,10 +500,14 @@ function drivePath(w: CarWorld, velocity: { x: number; y: number; z: number }, s
   const into = Math.max(0, Math.min(1, steer * w.driftSide)),
     aim = w.drifting ? -w.driftSide * into * (2.3 / (1 + speed / 75)) * (1 + DRIFT.bend * w.driftAngle) : turnTo;
   w.want += (aim - w.want) * (1 - Math.exp(-dt / (w.drifting ? DRIFT.ease : DRIFT.settle)));
-  // What the tyres still do is trimmed out, a little each step.
-  w.trim2 = Math.max(-60, Math.min(60, w.trim2 + (w.want - turned) * speed * DRIFT.trim));
   across.crossVectors(up, flight);
-  const push = (w.want * speed + GRAVITY * across.y + w.trim2) * w.drift;
+  // Against a wall the drift does not push the car on into it: the wall, not the slide, says where its path goes there, and
+  // what it holds back is not trimmed out (it would only press the car harder into the wall).
+  const walled = w.wall.touching && across.dot(w.wall.push) * (w.want * speed + GRAVITY * across.y + w.trim2) < 0;
+  // What the tyres still do is trimmed out, a little each step.
+  if (walled) w.trim2 *= Math.exp(-10 * dt);
+  else w.trim2 = Math.max(-60, Math.min(60, w.trim2 + (w.want - turned) * speed * DRIFT.trim));
+  const push = walled ? 0 : (w.want * speed + GRAVITY * across.y + w.trim2) * w.drift;
   across.multiplyScalar(push * MASS * dt);
   w.chassis.applyImpulse({ x: across.x, y: across.y, z: across.z }, true);
 }
@@ -864,6 +877,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   // nor the air acts on it; gravity and what it lies on turn it, as they would a real one.
   // Back on the ground, the air brake lets go, and a car rolling back onto its wheels is on them.
   if (grounded || body.touching) body.locked = false;
+  if (grounded) w.airTime = 0;
   body.braking = pressed;
 
   levelSuspension(w, body, grounded ? speedBefore : 0);
@@ -1018,9 +1032,14 @@ function airborne(w: CarWorld, body: CarBody, velocity: { x: number; y: number; 
   let x = spin.x,
     y = spin.y,
     z = spin.z;
+  w.airTime += dt;
   if (speed > 1) {
-    // The turn that would point the nose along the flight, as an axis and an angle.
+    // The turn that would point the nose along the flight, dipped below it as it falls (see DIVE), as an axis and an angle.
     flight.set(velocity.x / speed, velocity.y / speed, velocity.z / speed);
+    const dive = Math.min(DIVE.most, DIVE.rate * w.airTime);
+    across.set(0, 1, 0).cross(flight);
+    const level = across.length();
+    if (level > 0.2) flight.applyAxisAngle(across.multiplyScalar(1 / level), dive);
     lever.crossVectors(forward, flight);
     const off = Math.atan2(lever.length(), forward.dot(flight));
     // The air's grip on the car grows with the square of its speed: at AIR_SPEED it swings the nose with AIR_SWING, and damps the
@@ -1038,6 +1057,8 @@ function airborne(w: CarWorld, body: CarBody, velocity: { x: number; y: number; 
     // and the airflow, and the nose with it, turn with it. So the swing is damped relative to the flight's own turning, and
     // a nose that has caught the flight follows it down without lagging.
     curve.crossVectors(flight, gravity).multiplyScalar(1 / speed);
+    // And the dip deepening, while it does.
+    if (level > 0.2 && dive < DIVE.most) curve.addScaledVector(across, DIVE.rate);
     const fade = Math.exp(-damping * dt),
       settle = 1 - fade;
     const rolling = x * forward.x + y * forward.y + z * forward.z,
