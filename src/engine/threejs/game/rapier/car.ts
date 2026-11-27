@@ -193,10 +193,14 @@ const ABS = 0.85;
 /** How fast the grip left over for turning follows the brakes and the drive, a second: it changes over a tenth of a second. */
 const GRIP_EASE = 10;
 /**
- * A tyre marks the road sliding across its own way faster than `from` m/s (fully at `full`), or worked past `strain` of its
- * grip by the brakes or a turn (fully at `strained`): braking hard at low speed, cornering at the limit.
+ * A tyre marks the road sliding across its own way, faster than `from` m/s and at more than `angle` (radians, 5°) off the way
+ * it rolls: the wider its slide, the darker, fully at `full` (30°). So a light drift marks lightly and a deep one darkly. The
+ * rear tyres also mark worked past `strain` of their grip by the brakes or a turn (fully at `strained`): braking hard at low
+ * speed, cornering at the limit. Only the rear: the front tyres run in the same lines, and two marks laid over each other
+ * would draw twice as dark. In a drift the front tyres, turned along the car's path, run in lines of their own and mark too,
+ * `front` as hard as the rear: four marks, the front pair lighter.
  */
-const SKID = { from: 3, full: 9, strain: 0.85, strained: 1.2 };
+const SKID = { from: 1.5, angle: 0.09, full: 0.52, strain: 0.85, strained: 1.6, front: 0.5 };
 /** Between the front wheels and the rear: the length that turns the steering into the car's turn. */
 const WHEELBASE = WHEELS[0].z - WHEELS[2].z;
 
@@ -584,9 +588,9 @@ function surfaceGrip(w: CarWorld, body: CarBody, i: number) {
 }
 
 /**
- * Each tyre's mark for this step (see SKID): sliding across the way it rolls. The front tyres are taken pointing the way the
- * car's own turning would roll them on a clean line (the steering's angle is the arcade steering's, not theirs), so a car
- * cornering on its grip leaves no marks and one sliding (drifting, on ice) leaves four.
+ * Each tyre's mark for this step (see SKID): how far it slides across the way it rolls, and how hard it is worked. The front
+ * tyres are taken pointing where they are steered, so a car cornering on its grip leaves no marks, and in a drift (where the
+ * front wheels are turned along the car's path) mostly the rear tyres mark.
  */
 function markSkids(w: CarWorld) {
   const { vehicle, chassis } = w;
@@ -596,30 +600,36 @@ function markSkids(w: CarWorld) {
     com = chassis.worldCom();
   quat.set(r.x, r.y, r.z, r.w);
   up.set(0, 1, 0).applyQuaternion(quat);
-  forward.set(0, 0, 1).applyQuaternion(quat);
-  const along = v.x * forward.x + v.y * forward.y + v.z * forward.z,
-    turning = spin.x * up.x + spin.y * up.y + spin.z * up.z,
-    turned = Math.abs(along) > 1 ? Math.atan((turning * WHEELBASE) / along) : 0;
-  for (let i = 0; i < WHEELS.length; i++) {
+  const worked = Math.max(0, Math.min(1, (w.strain - SKID.strain) / (SKID.strained - SKID.strain)));
+  // The rear tyres first (WHEELS' order is front, front, rear, rear): in a drift the front ones mark by them.
+  let rear = 0;
+  for (const i of [2, 3, 0, 1]) {
     const skid = w.skids[i];
     const touch = vehicle.wheelIsInContact(i) ? vehicle.wheelContactPoint(i) : null;
     if (!touch) {
       skid.on = false;
       continue;
     }
-    // The tyre's axle, turned with the steering for the front ones.
+    // The tyre's axle, turned with the steering for the front ones, and the way it rolls.
     lever.set(-1, 0, 0).applyQuaternion(quat);
-    if (WHEELS[i].front) lever.applyAxisAngle(up, turned);
+    if (WHEELS[i].front) lever.applyAxisAngle(up, vehicle.wheelSteering(i) ?? 0);
+    drive.crossVectors(up, lever);
     const rx = touch.x - com.x,
       ry = touch.y - com.y,
       rz = touch.z - com.z;
-    // How fast the tyre's touch slides along its axle.
-    const slide = Math.abs(
-      (v.x + spin.y * rz - spin.z * ry) * lever.x + (v.y + spin.z * rx - spin.x * rz) * lever.y + (v.z + spin.x * ry - spin.y * rx) * lever.z,
-    );
-    const worked = Math.max(0, Math.min(1, (w.strain - SKID.strain) / (SKID.strained - SKID.strain)));
-    skid.on = slide > SKID.from || worked > 0;
-    skid.strength = Math.max(worked, Math.min(1, (slide - SKID.from) / (SKID.full - SKID.from)));
+    // How fast the tyre's touch moves, along its axle (sliding) and along its way (rolling).
+    const vx = v.x + spin.y * rz - spin.z * ry,
+      vy = v.y + spin.z * rx - spin.x * rz,
+      vz = v.z + spin.x * ry - spin.y * rx;
+    const slide = Math.abs(vx * lever.x + vy * lever.y + vz * lever.z),
+      rolling = Math.abs(vx * drive.x + vy * drive.y + vz * drive.z),
+      angle = Math.atan2(slide, rolling);
+    let sliding = slide > SKID.from && angle > SKID.angle ? Math.min(1, (angle - SKID.angle) / (SKID.full - SKID.angle)) : 0;
+    if (WHEELS[i].front && w.drift > 0.3 && rear > 0) sliding = Math.max(sliding, rear * SKID.front * w.drift);
+    if (!WHEELS[i].front) rear = Math.max(rear, sliding);
+    const strained = WHEELS[i].front ? 0 : worked;
+    skid.on = sliding > 0 || strained > 0 || (slide > SKID.from && angle > SKID.angle);
+    skid.strength = Math.max(sliding, strained);
     skid.x = touch.x;
     skid.y = touch.y;
     skid.z = touch.z;
