@@ -21,9 +21,10 @@ const STRIDE = 0.35,
   GAP = 4;
 /** Just over the road, so the mark lies on it rather than in it. */
 const LIFT = 0.02;
-/** Rubber on the asphalt, and torn grass, at their darkest. */
-const RUBBER = { r: 0.04, g: 0.04, b: 0.045, a: 0.6 },
-  TURF = { r: 0.16, g: 0.12, b: 0.06, a: 0.55 };
+/** Black rubber on the asphalt, and torn grass, at their darkest; the lightest mark is `faint` of that. */
+const RUBBER = { r: 0, g: 0, b: 0, a: 0.75 },
+  TURF = { r: 0.16, g: 0.12, b: 0.06, a: 0.55 },
+  FAINT = 0.4;
 /** Each tyre's width, the wheels in the physics' order: front pair, then rear pair. */
 const WIDTHS = [CAR_WHEELS[0], CAR_WHEELS[0], CAR_WHEELS[1], CAR_WHEELS[1]].map((wheel) => wheel.half * 2 * 0.9);
 
@@ -79,7 +80,7 @@ export function createSkidMarks() {
       [3, to],
     ] as const) {
       const tone = step.grass ? TURF : RUBBER;
-      colors.set([tone.r, tone.g, tone.b, tone.a * step.strength], (v + k) * 4);
+      colors.set([tone.r, tone.g, tone.b, tone.a * (FAINT + (1 - FAINT) * step.strength)], (v + k) * 4);
     }
     next = (next + 1) % PIECES;
     dirty = true;

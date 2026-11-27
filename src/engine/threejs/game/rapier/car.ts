@@ -2,7 +2,7 @@ import type RAPIER_NS from "@dimforge/rapier3d-deterministic-compat";
 import type { Collider, ColliderDesc, DynamicRayCastVehicleController, RigidBody, World } from "@dimforge/rapier3d-deterministic-compat";
 import * as THREE from "three";
 import { GRAVITY, STEP, onRoad, type CarBody, type StepReport } from "../physics.ts";
-import { GEAR_STARTS_KMH, SHIFT_SECONDS } from "../gearbox.ts";
+import { FIRST_SHIFT_SECONDS, GEAR_STARTS_KMH, SHIFT_SECONDS } from "../gearbox.ts";
 import type { Track } from "../track.ts";
 import { GRASS_TOP, trackMeshes } from "./colliders.ts";
 import { scenerySolids } from "./scenery.ts";
@@ -100,7 +100,7 @@ const COAST = { engine: 0.12, slick: 0.04, roll: 0.3 };
  */
 const DOWNSHIFT_MARGIN = 0.25;
 /** On a turbo pad the car accelerates this many times as hard as its engine alone would at that speed, throttle or not. */
-const TURBO = 1.5;
+const TURBO = 2;
 /** The springs are preloaded for up to this many g of load beyond the car's weight. */
 const LEVEL_MOST = 20,
   /** How fast the preload is trimmed to hold the car at its ride height: share per second per metre off it. */
@@ -126,24 +126,29 @@ const SURFACE = { grass: 0.55, noGrip: 0.15 };
  */
 const ICE_TURN = 0.5;
 /**
- * Drift. It starts with the brake: pressed while steering (more than `steer`), faster than `from` (m/s, 180 km/h). The rear tyres
- * let go of the road sideways, down to `rear` of their grip, and the car swings its tail out to a slip angle and holds it there
- * (turning toward it at `catch` a second for each radian off it), while it carries on round along its path.
- *  - The angle: it starts at `start` (radians). The brake held swings it on out toward `most`, `grow` a second; let go, it
- *    eases back toward `least` plus `steerAngle` at full lock, `relax` a second. Steering less narrows it, down to half.
- *    Fading out, the car straightens along its path.
+ * Drift. It starts with the brake: pressed while steering (more than `steer`), faster than `from` (m/s, 180 km/h). Everything
+ * about it eases in and out: nothing in it changes at once.
+ *  - The tyres hand the car over to the slide: as the drift sets in (`on` a second), they let go of the road sideways, down to
+ *    `keep` of their grip, and the drift itself carries the car round, as fast as its turning (below) asks; as it fades, they
+ *    take the car back. The car is never left with nothing turning it.
+ *  - Its path turns harder than its tyres' grip alone would take it round: steered fully into it, at the steering's full rate
+ *    for its speed, times 1 + `bend` × the angle (radians). It eases there from the car's own turning as the drift starts,
+ *    and toward whatever the steering asks from then on, over about `ease` seconds: a drift is a big, heavy slide, not a flick
+ *    from side to side. Fading out, it goes over to the steering's own turn faster, over about `settle` seconds, so the path
+ *    and the nose come back into line together. What the tyres still add or take is trimmed out step by step (`trim`).
+ *  - The tail swings out to a slip angle, over about `swing` seconds, and is held there (turning toward it at `catch` a second
+ *    for each radian off it); as the drift ends, back in line just as smoothly, and the tyres take the car back only as it
+ *    comes into line (fully under `aligned` radians of slip, shared out above).
+ *    The angle starts at `start` (radians). The brake held swings it on out toward `most`, `grow` a second; let go, it eases
+ *    back toward `least` plus `steerAngle` at full lock, `relax` a second. Steering less narrows it, down to half. Fading
+ *    out, the car straightens along its path.
  *  - It lasts while the car is steered into it and is fast enough: down to `hold` m/s (100 km/h).
  *  - It ends steering the other way (more than `counter`: the car catches it and straightens, at `cut` a second), letting go of
- *    the steering (less than `release`), or slowing below `hold` (both fade out, at `off` a second). It sets in at `on`.
+ *    the steering (less than `release`), or slowing below `hold` (both fade out, at `off` a second).
  *  - It always costs speed, the more the wider the angle: the tyres scrub `scrub0` + `scrub` × sin(angle) m/s², a second, and
  *    the engine's drive goes into spinning the rear tyres, `power` of it. Far less than the brakes, which take 70: a sharp turn
  *    is quicker drifted than braked for.
- *  - The steering swings the path's turning round no faster than `yawAccel` (radians a second, a second): a drift is a big,
- *    heavy slide, not a flick from side to side.
  *  - The brakes, held, only bite `brake` of their bite: they set the angle, not the speed.
- *  - The sliding car turns its path harder than its tyres' grip alone would take it round: steered fully into it, at its
- *    steering's full rate for its speed, times 1 + `bend` × the angle (radians). Wider, sharper, and dearer. The push it takes
- *    is found step by step (`bendGain`), up to `bendMost` m/s².
  */
 const DRIFT = {
   from: 50,
@@ -151,33 +156,47 @@ const DRIFT = {
   steer: 0.3,
   counter: 0.2,
   release: 0.15,
-  start: 0.3,
-  most: 0.6,
+  start: 0.25,
+  most: 0.55,
   least: 0.15,
-  steerAngle: 0.2,
-  grow: 0.4,
-  relax: 0.4,
-  rear: 0.15,
-  catch: 8,
-  yawAccel: 4,
+  steerAngle: 0.15,
+  grow: 0.35,
+  relax: 0.35,
+  keep: 0.15,
+  catch: 5,
+  ease: 0.4,
+  swing: 0.25,
+  settle: 0.15,
+  aligned: 0.6,
+  inLine: 0.035,
+  bend: 1,
+  trim: 0.15,
   scrub0: 4,
   scrub: 12,
   power: 0.8,
   brake: 0.1,
-  on: 8,
-  off: 3,
-  cut: 10,
-  bend: 1.4,
-  bendGain: 0.5,
-  bendMost: 150,
+  on: 4,
+  off: 4,
+  cut: 8,
 };
 /**
- * At very high speed a hard turn starts a drift without the brake: steering more than `steer`, faster than `from` (m/s, 420
- * km/h), for `after` seconds. It lasts down to `hold` m/s, unless the brake is pressed in it: then it is a braked drift (DRIFT).
+ * At very high speed a hard turn held long enough starts a gentle slide without the brake: steering more than `steer`, faster
+ * than `from` (m/s, 470 km/h), for `after` seconds. Its angle stays narrow (`angle`, and up to `steerAngle` more at full lock)
+ * and it lasts down to `hold` m/s, unless the brake is pressed in it: then it is a braked drift (DRIFT).
  */
-const SLIDE = { from: 117, hold: 105, steer: 0.85, after: 0.3 };
-/** A tyre sliding across its own way faster than this, in m/s, marks the road; fully at `full`. */
-const SKID = { from: 3, full: 9 };
+const SLIDE = { from: 130, hold: 118, steer: 0.9, after: 0.5, angle: 0.1, steerAngle: 0.06 };
+/**
+ * The brakes take no more than this share of the tyres' grip, as a racing car's anti-lock brakes hold them: the rest still
+ * steers the car while it brakes hard.
+ */
+const ABS = 0.85;
+/** How fast the grip left over for turning follows the brakes and the drive, a second: it changes over a tenth of a second. */
+const GRIP_EASE = 10;
+/**
+ * A tyre marks the road sliding across its own way faster than `from` m/s (fully at `full`), or worked past `strain` of its
+ * grip by the brakes or a turn (fully at `strained`): braking hard at low speed, cornering at the limit.
+ */
+const SKID = { from: 3, full: 9, strain: 0.85, strained: 1.2 };
 /** Between the front wheels and the rear: the length that turns the steering into the car's turn. */
 const WHEELBASE = WHEELS[0].z - WHEELS[2].z;
 
@@ -250,11 +269,17 @@ export interface CarWorld {
   /** How long the car has been turned hard at very high speed, in seconds (see SLIDE). */
   slideTime: number;
   /** The way the car went on its last step, across the road under it, while it knows it; and how fast a drift wants that
-   * path to turn (radians a second), and the push sideways it takes to turn it so (m/s²). See DRIFT. */
+   * path to turn (radians a second), and the trim to the push sideways that turns it so (m/s²). See DRIFT. */
   path: THREE.Vector3;
   pathKnown: boolean;
   want: number;
-  bend: number;
+  trim2: number;
+  /** The slip angle the drift is swinging the car to, eased (see DRIFT), in radians. */
+  slipAim: number;
+  /** The tyres' grip left over for turning, eased (see GRIP_EASE), in m/s². */
+  sideGrip: number;
+  /** How hard the tyres are worked, as a share of their grip, by the brakes or a turn: past SKID's `strain`, they mark. */
+  strain: number;
   /** The gear it is in, from 1 (see gearbox.ts), and how long its gear change has left to go, in seconds. */
   gear: number;
   shifting: number;
@@ -389,7 +414,10 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
     path: new THREE.Vector3(),
     pathKnown: false,
     want: 0,
-    bend: 0,
+    trim2: 0,
+    slipAim: 0,
+    sideGrip: 0,
+    strain: 0,
     gear: 1,
     shifting: 0,
     grass,
@@ -425,43 +453,46 @@ export function placeCar(w: CarWorld, body: CarBody) {
   w.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
   // Put down afresh: in the gear for its speed, not drifting.
   w.gear = gearFor(Math.hypot(body.vx, body.vy, body.vz) * 3.6);
-  w.shifting = w.drift = w.slideTime = w.bend = 0;
+  w.shifting = w.drift = w.slideTime = w.trim2 = w.strain = 0;
   w.drifting = null;
   w.pathKnown = false;
 }
 
 /**
- * A drift's path (see DRIFT): it wants to turn as fast as the steering's full rate for its speed, times how far it is steered
- * into the drift and 1 + `bend` × its angle; the push across the path that turns it so is kept step by step, from how fast
- * the path did turn on the last step. Out of a drift, the push lets go.
+ * A drift's path (see DRIFT). Out of a drift, it only notes how fast the path turns. In one, the path's turning eases toward
+ * what the drift asks (steered into it), or, fading out, toward what the steering asks of the tyres (`turnTo`); and the drift
+ * carries the car round at it, for its share of the car (the rest is still the tyres'): the push across the path that turns it
+ * so, and that holds it against gravity's pull across a banked road, as the tyres would.
  */
-function bendPath(w: CarWorld, velocity: { x: number; y: number; z: number }, steer: number) {
+function drivePath(w: CarWorld, velocity: { x: number; y: number; z: number }, steer: number, turnTo: number) {
   const dt = STEP;
   const rising = velocity.x * up.x + velocity.y * up.y + velocity.z * up.z;
   flight.set(velocity.x - up.x * rising, velocity.y - up.y * rising, velocity.z - up.z * rising);
   const speed = flight.length();
   if (speed < 3) {
     w.pathKnown = false;
-    w.bend = 0;
+    w.trim2 = 0;
     return;
   }
   flight.multiplyScalar(1 / speed);
   const turned = w.pathKnown ? Math.asin(Math.max(-1, Math.min(1, lever.crossVectors(w.path, flight).dot(up)))) / dt : 0;
-  if (w.drifting && w.pathKnown) {
-    const into = Math.max(0, Math.min(1, steer * w.driftSide)),
-      wanted = -w.driftSide * into * (2.3 / (1 + speed / 75)) * (1 + DRIFT.bend * w.driftAngle),
-      most = DRIFT.yawAccel * dt;
-    // From the path's own turning as the drift starts, swung round no faster than `yawAccel`.
-    if (!w.bend) w.want = turned;
-    w.want += Math.max(-most, Math.min(most, wanted - w.want));
-    w.bend = Math.max(-DRIFT.bendMost, Math.min(DRIFT.bendMost, w.bend + (w.want - turned) * speed * DRIFT.bendGain));
-  } else w.bend *= Math.exp(-10 * dt);
-  if (Math.abs(w.bend) > 1e-3) {
-    across.crossVectors(up, flight).multiplyScalar(w.bend * MASS * dt);
-    w.chassis.applyImpulse({ x: across.x, y: across.y, z: across.z }, true);
-  }
   w.path.copy(flight);
+  const known = w.pathKnown;
   w.pathKnown = true;
+  if (!w.drift || !known) {
+    w.want = turned;
+    w.trim2 = 0;
+    return;
+  }
+  const into = Math.max(0, Math.min(1, steer * w.driftSide)),
+    aim = w.drifting ? -w.driftSide * into * (2.3 / (1 + speed / 75)) * (1 + DRIFT.bend * w.driftAngle) : turnTo;
+  w.want += (aim - w.want) * (1 - Math.exp(-dt / (w.drifting ? DRIFT.ease : DRIFT.settle)));
+  // What the tyres still do is trimmed out, a little each step.
+  w.trim2 = Math.max(-60, Math.min(60, w.trim2 + (w.want - turned) * speed * DRIFT.trim));
+  across.crossVectors(up, flight);
+  const push = (w.want * speed + GRAVITY * across.y + w.trim2) * w.drift;
+  across.multiplyScalar(push * MASS * dt);
+  w.chassis.applyImpulse({ x: across.x, y: across.y, z: across.z }, true);
 }
 
 /** The gear for a speed in km/h. */
@@ -479,8 +510,8 @@ function gearFor(kmh: number) {
 function shiftGears(w: CarWorld, kmh: number) {
   if (w.shifting > 0) return;
   if (w.gear < GEAR_STARTS_KMH.length && kmh >= GEAR_STARTS_KMH[w.gear]) {
+    w.shifting = w.gear === 1 ? FIRST_SHIFT_SECONDS : SHIFT_SECONDS;
     w.gear++;
-    w.shifting = SHIFT_SECONDS;
   } else while (w.gear > 1 && kmh < GEAR_STARTS_KMH[w.gear - 1] * (1 - DOWNSHIFT_MARGIN)) w.gear--;
 }
 
@@ -491,7 +522,7 @@ const engineDrive = (speed: number) => Math.min(ENGINE.traction, ENGINE.power / 
  * Whether the car starts, holds or ends a drift this step (see DRIFT and SLIDE), and how far into it it is. Only on the ground:
  * in the air a drift holds as it is, and lands with the car.
  */
-function steerDrift(w: CarWorld, steer: number, brake: number, speed: number, grounded: boolean) {
+function steerDrift(w: CarWorld, steer: number, brake: number, speed: number, grounded: boolean, slip: number) {
   const dt = STEP;
   if (grounded) {
     // Turned hard at very high speed, for long enough: a slide, without the brake.
@@ -500,7 +531,7 @@ function steerDrift(w: CarWorld, steer: number, brake: number, speed: number, gr
     if (!w.drifting && start) {
       w.drifting = start;
       w.driftSide = Math.sign(steer);
-      w.driftAngle = Math.max(DRIFT.start, w.drift * w.driftAngle);
+      w.driftAngle = Math.max(start === "speed" ? SLIDE.angle : DRIFT.start, w.drift * w.driftAngle);
       w.slideTime = 0;
     }
     if (w.drifting) {
@@ -514,13 +545,21 @@ function steerDrift(w: CarWorld, steer: number, brake: number, speed: number, gr
         w.drifting = null;
         w.driftOff = DRIFT.off;
       } else {
-        const toward = brake > 0 ? DRIFT.most : DRIFT.least + DRIFT.steerAngle * Math.min(1, into),
+        const toward =
+            w.drifting === "speed"
+              ? SLIDE.angle + SLIDE.steerAngle * Math.min(1, into)
+              : brake > 0
+                ? DRIFT.most
+                : DRIFT.least + DRIFT.steerAngle * Math.min(1, into),
           rate = (brake > 0 ? DRIFT.grow : DRIFT.relax) * dt;
         w.driftAngle += Math.max(-rate, Math.min(rate, toward - w.driftAngle));
       }
     }
   }
   w.drift += ((w.drifting ? 1 : 0) - w.drift) * (1 - Math.exp(-(w.drifting ? DRIFT.on : w.driftOff) * dt));
+  // Fading out, the slide hands the car back to the tyres no faster than it comes back into line: with its tail still out,
+  // tyres biting at once would snap its path round to its nose.
+  if (!w.drifting && w.drift > 0) w.drift = Math.max(w.drift, Math.min(1, Math.abs(slip) / DRIFT.aligned));
   if (w.drift < 1e-3 && !w.drifting) w.drift = 0;
 }
 
@@ -578,8 +617,9 @@ function markSkids(w: CarWorld) {
     const slide = Math.abs(
       (v.x + spin.y * rz - spin.z * ry) * lever.x + (v.y + spin.z * rx - spin.x * rz) * lever.y + (v.z + spin.x * ry - spin.y * rx) * lever.z,
     );
-    skid.on = slide > SKID.from;
-    skid.strength = Math.min(1, (slide - SKID.from) / (SKID.full - SKID.from));
+    const worked = Math.max(0, Math.min(1, (w.strain - SKID.strain) / (SKID.strained - SKID.strain)));
+    skid.on = slide > SKID.from || worked > 0;
+    skid.strength = Math.max(worked, Math.min(1, (slide - SKID.from) / (SKID.full - SKID.from)));
     skid.x = touch.x;
     skid.y = touch.y;
     skid.z = touch.z;
@@ -628,11 +668,11 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     held += force * surface[i];
   }
   const grips = load > 0 ? held / load : 1;
-  steerDrift(w, steer, brake, speedBefore, grounded);
   // How far the car's path is swung off its nose: positive, sliding to its right.
   up.set(0, 1, 0).applyQuaternion(quat);
   side.crossVectors(up, forward);
   const slip = Math.atan2(-(velocity.x * side.x + velocity.y * side.y + velocity.z * side.z), along);
+  steerDrift(w, steer, brake, speedBefore, grounded, slip);
   // The air, on the ground and in the air alike, holds the car back with the square of its speed (see ENGINE).
   if (speedBefore > 1) {
     const air = -AIR_DRAG * speedBefore * MASS * dt;
@@ -678,10 +718,13 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     // brakes take what they need of it first, up to all of it; what is left holds the car sideways (Rapier's tyre friction,
     // set to it) and turns it.
     // On a slippery surface, as much less as it grips (see SURFACE).
+    // Braking, no more than ABS of it: the rest steers.
     const grip = (GRIP * held) / MASS,
       most = grip * dt,
-      change = Math.max(-most, Math.min(most, v - along)),
+      change = Math.max(-most * (brake > 0 && along > 1 ? ABS : 1), Math.min(most, v - along)),
       push = (change - drag) * MASS;
+    // How hard the brakes work the tyres, for their marks (see SKID).
+    w.strain = brake > 0 && along > 1 && grip > 0 ? (70 * brakes * brake) / grip : 0;
     // Along the ground under the wheels, as tyres push, not along the car's nose: a car tipped up (its tail on a wall, half
     // over a kerb) would otherwise be driven up into the air. Stood on its nose or tail, its wheels push it nowhere.
     roadNormal(vehicle, wheelsDown, ground);
@@ -694,10 +737,12 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     chassis.applyImpulse({ x: drive.x, y: drive.y, z: drive.z }, true);
     const used = Math.abs(change) / dt;
     sideGrip = Math.sqrt(Math.max(0, grip * grip - used * used));
-    // Each tyre sideways: what is left of its grip on its own surface; the rear ones let go in a drift.
+    // Each tyre sideways: what is left of its grip on its own surface; drifting, they hand the car over to the slide.
     const left = grip > 0 ? sideGrip / grip : 1;
-    for (let i = 0; i < WHEELS.length; i++)
-      vehicle.setWheelFrictionSlip(i, GRIP * surface[i] * left * (WHEELS[i].front ? 1 : 1 - w.drift * (1 - DRIFT.rear)));
+    for (let i = 0; i < WHEELS.length; i++) vehicle.setWheelFrictionSlip(i, GRIP * surface[i] * left * (1 - w.drift * (1 - DRIFT.keep)));
+    // The grip left for turning follows the brakes and the drive over a moment, not at once: let go of the brakes in a turn,
+    // and the car takes the turn up smoothly.
+    w.sideGrip += (sideGrip - w.sideGrip) * (1 - Math.exp(-GRIP_EASE * dt));
     // Drifting, the sliding tyres scrub the car's speed, the more the wider its angle (see DRIFT): against its way, along the
     // road.
     if (w.drift > 0 && speedBefore > 1) {
@@ -707,10 +752,9 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
       const flat = flight.length();
       if (flat > 1) chassis.applyImpulse({ x: (flight.x / flat) * scrub, y: (flight.y / flat) * scrub, z: (flight.z / flat) * scrub }, true);
     }
-    bendPath(w, velocity, steer);
   } else {
     w.pathKnown = false;
-    w.bend = 0;
+    w.trim2 = w.strain = 0;
   }
   w.shifting = Math.max(0, w.shifting - dt);
   // Steering: the car turns at the game's own rate for its speed, as it does in the game's own physics (an arcade racer's
@@ -743,22 +787,29 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     const pull = -GRAVITY * side.y;
     let turnTo = yawRate;
     if (speed > 3) {
-      const one = (pull - sideGrip) / along,
-        other = (pull + sideGrip) / along;
+      const one = (pull - w.sideGrip) / along,
+        other = (pull + w.sideGrip) / along;
       turnTo = Math.max(Math.min(one, other, 0), Math.min(Math.max(one, other, 0), yawRate));
+      // Asked for more turn than the grip holds: the tyres are worked to their limit, and mark (see SKID).
+      if (Math.abs(yawRate) > Math.abs(turnTo) + 1e-3) w.strain = Math.max(w.strain, Math.abs(yawRate * along - pull) / Math.max(w.sideGrip, 1));
     }
     // On ice, the steering pivots the car while it slides on (see ICE_TURN).
     const ice = 1 - Math.min(1, grips / 0.5);
     turnTo += (yawRate * ICE_TURN - turnTo) * ice;
-    // Drifting, the car turns as its path does (see bendPath) and swings its tail out to the drift's slip angle, narrower as
+    // Drifting, the car turns as its path does (see drivePath) and swings its tail out to the drift's slip angle, narrower as
     // the steering eases (see DRIFT). Fading out of a drift, it straightens: its nose swings back along its path as the rear
     // tyres bite again.
+    drivePath(w, velocity, steer, turnTo);
     if (w.drift > 0 && speed > 3) {
+      // The slip angle it swings to, eased: out to the drift's as it starts, back to none as it ends (see DRIFT).
       const into = Math.max(0, Math.min(1, steer * w.driftSide)),
-        angled = w.drifting ? -w.driftSide * w.driftAngle * (0.5 + 0.5 * into) : 0,
-        drifted = (w.drifting && w.pathKnown ? w.want : turnTo) + (angled - slip) * DRIFT.catch;
-      turnTo += (drifted - turnTo) * w.drift;
-    }
+        angled = w.drifting ? -w.driftSide * w.driftAngle * (0.5 + 0.5 * into) : 0;
+      w.slipAim += (angled - w.slipAim) * (1 - Math.exp(-dt / DRIFT.swing));
+      // Fading out, the slide keeps hold of the nose until the car is back in line: the steering turning the nose away from a
+      // path the tyres have not yet caught would have them snap it round when they bite.
+      const hold = w.drifting ? w.drift : Math.max(w.drift, Math.min(1, Math.abs(slip) / DRIFT.inLine));
+      turnTo += (w.want + (w.slipAim - slip) * DRIFT.catch - turnTo) * hold;
+    } else w.slipAim = slip;
     // Against a wall, the steering lets go of how the car turns: the wall's push on its corner and the tyres turn it, as they
     // would a real one, rather than the steering holding the nose into the wall (driving the car on into its face) or away
     // from it (driving it off across the road).

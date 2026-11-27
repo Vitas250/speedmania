@@ -143,10 +143,10 @@ const HITS_AHEAD = 0.25;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 /**
  * Steering keys (and the touch buttons) are on or off: the steering they give swings toward full lock at `on` a second, so it
- * takes a quarter of a second to get there, and back toward the middle (letting go, or swapping sides) at `back`, twice as
+ * takes a fifth of a second to get there, and back toward the middle (letting go, or swapping sides) at `back`, twice as
  * fast. A gamepad's stick steers as far as it is pushed, at once.
  */
-const KEY_STEER = { on: 4, back: 8 };
+const KEY_STEER = { on: 5, back: 10 };
 
 /**
  * The other players whose ghosts are picked in each track's in-game records panel, by username: kept for this visit only,
