@@ -8,7 +8,7 @@ import { GRASS_TOP, trackMeshes } from "./colliders.ts";
 import { scenerySolids } from "./scenery.ts";
 import { CAR_FLOOR, CAR_HULL } from "../carShape.ts";
 import { build, buildTurn, unroll, unrollTurn, type Unrolled } from "./mapping.ts";
-import { pushOffWalls, type WallContact } from "./walls.ts";
+import { DRAG as WALL_DRAG, pushOffWalls, type WallContact } from "./walls.ts";
 
 type Rapier = typeof RAPIER_NS;
 
@@ -105,8 +105,12 @@ const COAST = { engine: 0.12, slick: 0.04, roll: 0.3 };
  * that has just changed up and lost a little speed (a wall scrape, a climb) stays in its gear.
  */
 const DOWNSHIFT_MARGIN = 0.25;
-/** On a turbo pad the car accelerates this many times as hard as its engine alone would at that speed, throttle or not. */
-const TURBO = 2;
+/**
+ * On a turbo pad the car is driven on by `push` m/s² more than its engine (about 2.5 g), throttle or not, from the moment it
+ * meets the pad to the moment it leaves it: the same kick at any speed, where the engine's own pull fades as the car goes
+ * faster. It fades out toward the car's top speed, as the cube of its share of it, so a pad never carries the car past it.
+ */
+const TURBO = { push: 25 };
 /** The springs are preloaded for up to this many g of load beyond the car's weight. */
 const LEVEL_MOST = 20,
   /** How fast the preload is trimmed to hold the car at its ride height: share per second per metre off it. */
@@ -143,14 +147,18 @@ const ICE_TURN = 0.5;
  *    from side to side. Fading out, it goes over to the steering's own turn faster, over about `settle` seconds, so the path
  *    and the nose come back into line together. What the tyres still add or take is trimmed out step by step (`trim`).
  *  - The tail swings out to a slip angle, over about `swing` seconds, and is held there (turning toward it at `catch` a second
- *    for each radian off it); as the drift ends, back in line just as smoothly, and the tyres take the car back only as it
+ *    for each radian off it); as the drift ends, back in line over about `unswing` seconds, and the tyres take the car back only as it
  *    comes into line (fully under `aligned` radians of slip, shared out above).
  *    The angle starts at `start` (radians). The brake held swings it on out toward `most`, `grow` a second; let go, it eases
  *    back toward `least` plus `steerAngle` at full lock, `relax` a second. Steering less narrows it, down to half. Fading
  *    out, the car straightens along its path.
+ *  - The brake and the steering need not come at the very same moment: the brake with the steering turned within `grace`
+ *    seconds before it (a steering key tapped), or the steering with the brake let go of within `brakeGrace` seconds before it
+ *    (a brake tapped as the car turns in), starts it, the way the driver means. Braked well before turning in, it is braking.
  *  - It lasts while the car is steered into it and is fast enough: down to `hold` m/s (100 km/h).
  *  - It ends steering the other way (more than `counter`: the car catches it and straightens, at `cut` a second), letting go of
- *    the steering (less than `release`), or slowing below `hold` (both fade out, at `off` a second).
+ *    the steering (less than `release`) for longer than `grace` (a key tapped through a drift holds it), or slowing below
+ *    `hold` (both fade out, at `off` a second).
  *  - It always costs speed, the more the wider the angle: the tyres scrub `scrub0` + `scrub` × sin(angle) m/s², a second, and
  *    the engine's drive goes into spinning the rear tyres, `power` of it. Far less than the brakes, which take 70: a sharp turn
  *    is quicker drifted than braked for.
@@ -169,9 +177,10 @@ const DRIFT = {
   grow: 0.35,
   relax: 0.35,
   keep: 0.15,
-  catch: 5,
+  catch: 6,
   ease: 0.4,
-  swing: 0.25,
+  swing: 0.1,
+  unswing: 0.25,
   settle: 0.15,
   aligned: 0.6,
   inLine: 0.035,
@@ -181,9 +190,11 @@ const DRIFT = {
   scrub: 12,
   power: 0.8,
   brake: 0.1,
-  on: 4,
+  on: 12,
   off: 4,
   cut: 8,
+  grace: 0.2,
+  brakeGrace: 0.15,
 };
 /**
  * At very high speed a hard turn held long enough starts a gentle slide without the brake: steering more than `steer`, faster
@@ -278,6 +289,12 @@ export interface CarWorld {
   driftOff: number;
   /** How long the car has been turned hard at very high speed, in seconds (see SLIDE). */
   slideTime: number;
+  /** How long ago the brake was last down, and the steering last turned enough to start a drift and to which side; how long a
+   * drift's steering has been let go. In seconds (see DRIFT's `grace`). */
+  braked: number;
+  turned: number;
+  turnSide: number;
+  letGo: number;
   /** The way the car went on its last step, across the road under it, while it knows it; and how fast a drift wants that
    * path to turn (radians a second), and the trim to the push sideways that turns it so (m/s²). See DRIFT. */
   path: THREE.Vector3;
@@ -423,6 +440,10 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
     driftAngle: 0,
     driftOff: DRIFT.off,
     slideTime: 0,
+    braked: Infinity,
+    turned: Infinity,
+    turnSide: 1,
+    letGo: 0,
     path: new THREE.Vector3(),
     pathKnown: false,
     want: 0,
@@ -466,7 +487,8 @@ export function placeCar(w: CarWorld, body: CarBody) {
   w.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
   // Put down afresh: in the gear for its speed, not drifting.
   w.gear = gearFor(Math.hypot(body.vx, body.vy, body.vz) * 3.6);
-  w.shifting = w.drift = w.slideTime = w.trim2 = w.strain = 0;
+  w.shifting = w.drift = w.slideTime = w.trim2 = w.strain = w.letGo = 0;
+  w.braked = w.turned = Infinity;
   w.drifting = null;
   w.pathKnown = false;
 }
@@ -502,8 +524,15 @@ function drivePath(w: CarWorld, velocity: { x: number; y: number; z: number }, s
   w.want += (aim - w.want) * (1 - Math.exp(-dt / (w.drifting ? DRIFT.ease : DRIFT.settle)));
   across.crossVectors(up, flight);
   // Against a wall the drift does not push the car on into it: the wall, not the slide, says where its path goes there, and
-  // what it holds back is not trimmed out (it would only press the car harder into the wall).
-  const walled = w.wall.touching && across.dot(w.wall.push) * (w.want * speed + GRAVITY * across.y + w.trim2) < 0;
+  // what it holds back is not trimmed out (it would only press the car harder into the wall). The wall takes that push
+  // instead, and the car rubs along it as hard as it is pressed, as on any push of a wall (walls.ts): a drift along a wall
+  // scrubs off far more speed than one on the open road.
+  const pressing = w.want * speed + GRAVITY * across.y + w.trim2,
+    walled = w.wall.touching && across.dot(w.wall.push) * pressing < 0;
+  if (walled) {
+    const rub = Math.min(speed, WALL_DRAG * Math.abs(pressing) * w.drift * dt) * MASS;
+    w.chassis.applyImpulse({ x: -flight.x * rub, y: -flight.y * rub, z: -flight.z * rub }, true);
+  }
   // What the tyres still do is trimmed out, a little each step.
   if (walled) w.trim2 *= Math.exp(-10 * dt);
   else w.trim2 = Math.max(-60, Math.min(60, w.trim2 + (w.want - turned) * speed * DRIFT.trim));
@@ -544,10 +573,19 @@ function steerDrift(w: CarWorld, steer: number, brake: number, speed: number, gr
   if (grounded) {
     // Turned hard at very high speed, for long enough: a slide, without the brake.
     w.slideTime = !w.drifting && speed > SLIDE.from && Math.abs(steer) > SLIDE.steer ? w.slideTime + dt : 0;
-    const start = brake > 0 && Math.abs(steer) > DRIFT.steer && speed > DRIFT.from ? "brake" : w.slideTime > SLIDE.after ? "speed" : null;
+    // The brake and the steering, each just now or a moment ago (see DRIFT's `grace`).
+    w.braked = brake > 0 ? 0 : w.braked + dt;
+    if (Math.abs(steer) > DRIFT.steer) {
+      w.turned = 0;
+      w.turnSide = Math.sign(steer);
+    } else w.turned += dt;
+    // Still steered (more than `release`) the way it turned: a driver who has let go of the steering means to go straight.
+    const braking = w.braked <= DRIFT.brakeGrace && w.turned <= DRIFT.grace && steer * w.turnSide > DRIFT.release;
+    const start = braking && speed > DRIFT.from ? "brake" : w.slideTime > SLIDE.after ? "speed" : null;
     if (!w.drifting && start) {
       w.drifting = start;
       w.driftSide = Math.sign(steer);
+      w.letGo = 0;
       w.driftAngle = Math.max(start === "speed" ? SLIDE.angle : DRIFT.start, w.drift * w.driftAngle);
       w.slideTime = 0;
     }
@@ -558,7 +596,7 @@ function steerDrift(w: CarWorld, steer: number, brake: number, speed: number, gr
       if (into < -DRIFT.counter) {
         w.drifting = null;
         w.driftOff = DRIFT.cut;
-      } else if (into < DRIFT.release || speed < (w.drifting === "brake" ? DRIFT.hold : SLIDE.hold)) {
+      } else if ((w.letGo = into < DRIFT.release ? w.letGo + dt : 0) > DRIFT.grace || speed < (w.drifting === "brake" ? DRIFT.hold : SLIDE.hold)) {
         w.drifting = null;
         w.driftOff = DRIFT.off;
       } else {
@@ -731,10 +769,10 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     // Off the throttle, the engine holds it back; out of gear or switched off, only the rolling tyres do. Not the tyres'
     // grip, which it does not use.
     else drag = (connected ? v * (slick ? COAST.slick : COAST.engine) : Math.sign(v) * Math.min(Math.abs(v), COAST.roll)) * dt;
-    // A turbo pad drives it on as hard as half its engine again, whatever the throttle and the gearbox (see TURBO).
-    if (body.inTurbo) v += (TURBO - 1) * engine * dt;
+    // A turbo pad drives it on hard, whatever the throttle and the gearbox (see TURBO).
+    if (body.inTurbo) v += TURBO.push * Math.max(0, 1 - (speedBefore / ENGINE.top) ** 3) * dt;
     // Drifting, the brakes held only scrub the car (see DRIFT).
-    const brakes = 1 - w.drift * (1 - DRIFT.brake);
+    const brakes = 1 - Math.min(1, 4 * w.drift) * (1 - DRIFT.brake);
     if (brake > 0 && (v > 1 || !dead)) v = v > 1 ? v - 70 * brakes * brake * dt : Math.max(v - 26 * brakes * brake * dt, -22);
     // The tyres' grip, all told: in proportion to how hard the road presses them, so a car on two wheels has half of it, and
     // one too slow to be held to a loop's roof or a wall ride's face cannot drive itself up it, and falls. The drive and the
@@ -827,7 +865,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
       // The slip angle it swings to, eased: out to the drift's as it starts, back to none as it ends (see DRIFT).
       const into = Math.max(0, Math.min(1, steer * w.driftSide)),
         angled = w.drifting ? -w.driftSide * w.driftAngle * (0.5 + 0.5 * into) : 0;
-      w.slipAim += (angled - w.slipAim) * (1 - Math.exp(-dt / DRIFT.swing));
+      w.slipAim += (angled - w.slipAim) * (1 - Math.exp(-dt / (w.drifting ? DRIFT.swing : DRIFT.unswing)));
       // Fading out, the slide keeps hold of the nose until the car is back in line: the steering turning the nose away from a
       // path the tyres have not yet caught would have them snap it round when they bite.
       const hold = w.drifting ? w.drift : Math.max(w.drift, Math.min(1, Math.abs(slip) / DRIFT.inLine));

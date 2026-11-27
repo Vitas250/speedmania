@@ -23,8 +23,8 @@ import { unroll, type Unrolled } from "./mapping.ts";
  */
 
 /** How much of the speed a corner comes into a wall with the wall gives back, and how hard the wall drags on it sliding along. */
-const BOUNCE = 0.12,
-  DRAG = 0.3;
+const BOUNCE = 0.12;
+export const DRAG = 0.3;
 /** Coming into the wall slower than this, in m/s, it gives nothing back: a car leaning on it stays on it. */
 const BOUNCE_FROM = 2;
 /** Rounds of pushes, each on every point, so pushes at the car's two ends settle together. */

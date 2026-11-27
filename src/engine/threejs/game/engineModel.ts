@@ -19,6 +19,8 @@ export const IDLE_RPM = 1500;
 export const REDLINE_RPM = 8500;
 const STARTS_KMH = GEAR_STARTS_KMH;
 const LAST_REDLINE_KMH = 1000;
+/** How far a turbo pad revs the engine up within its gear, at once as the car meets the pad: the pitch jumps with the kick. */
+const BOOST_RPM = 700;
 const UPSHIFT_SECONDS = 0.1;
 const DOWNSHIFT_SECONDS = 0.14;
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -111,14 +113,14 @@ export function createEngineModel() {
         if (progress >= 1) {
           state.shift = null;
           anchorKmh = up ? Math.min(kmh, topKmh(state.gear) - 1) : STARTS_KMH[state.gear - 1];
-          anchorRpm = up ? Math.max(IDLE_RPM, shiftTo - state.boost * 250) : bottomRpm(state.gear);
+          anchorRpm = up ? Math.max(IDLE_RPM, shiftTo - state.boost * BOOST_RPM) : bottomRpm(state.gear);
         }
       } else {
         let progress = (kmh - anchorKmh) / Math.max(1, topKmh(state.gear) - anchorKmh);
         if (state.gear === 1) progress = Math.min(progress, launchTime);
         let target = anchorRpm + progress * (REDLINE_RPM - anchorRpm);
-        // Pads add a gradual rise within this gear, never an artificial jump into top gear.
-        target += state.boost * 250;
+        // Pads rev the engine up within this gear, never an artificial jump into top gear.
+        target += state.boost * BOOST_RPM;
         if (state.load < 0.25) target -= (0.25 - state.load) * 1000;
         if (state.airborne) target += 400 + state.load * 350;
         if (state.countdown) target = IDLE_RPM;
