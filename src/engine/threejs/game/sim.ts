@@ -141,6 +141,12 @@ const SUN_DISTANCE = 140;
 /** A server's countdown hits are scheduled this many seconds before its 3, so the first is on time however the frames fall. */
 const HITS_AHEAD = 0.25;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+/**
+ * Steering keys (and the touch buttons) are on or off: the steering they give swings toward full lock at `on` a second, so it
+ * takes a quarter of a second to get there, and back toward the middle (letting go, or swapping sides) at `back`, twice as
+ * fast. A gamepad's stick steers as far as it is pushed, at once.
+ */
+const KEY_STEER = { on: 4, back: 8 };
 
 /**
  * The other players whose ghosts are picked in each track's in-game records panel, by username: kept for this visit only,
@@ -314,6 +320,8 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     thumpQuiet = 0,
     wheelSpin = 0,
     steerVisual = 0,
+    /** The steering the keys and touch buttons have swung to (see KEY_STEER). */
+    keySteer = 0,
     baseFov = 60,
     aspect = 1,
     viewWidth = 1280,
@@ -1114,16 +1122,23 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     // While the records table is up it stays current, by the clock.
     if (!multi.server && hud.getSnapshot().records && performance.now() - boardAt >= BOARD_REFRESH_MS) loadBoard(true);
 
-    const axis = paused ? { x: 0, y: 0 } : input.axis();
-    let steer = paused ? 0 : clamp(axis.x + pad.steer + live.touch.steer, -1, 1),
-      accel = paused ? 0 : Math.max(axis.y > 0 ? 1 : 0, pad.accel, live.touch.accel),
-      brake = paused ? 0 : Math.max(axis.y < 0 ? 1 : 0, pad.brake, live.touch.brake);
+    const axis = paused ? { x: 0, y: 0 } : input.axis(),
+      keys = paused ? { throttle: 0, brake: 0 } : input.pedals();
+    const wanted = paused ? 0 : clamp(axis.x + live.touch.steer, -1, 1);
+    const swing = (wanted !== 0 && keySteer * wanted >= 0 ? KEY_STEER.on : KEY_STEER.back) * dt;
+    keySteer = paused ? 0 : keySteer + clamp(wanted - keySteer, -swing, swing);
+    // The throttle and the brake work each on its own, held together too: the brake is one brake, on S, Down and Space alike.
+    let steer = paused ? 0 : clamp(keySteer + pad.steer, -1, 1),
+      accel = paused ? 0 : Math.max(keys.throttle, pad.accel, live.touch.accel),
+      brake = paused ? 0 : Math.max(keys.brake, pad.brake, live.touch.brake);
     // Read the pedal before the movement lock; engine audio remains muted until GO.
     const signedSpeed = body.vx * Math.sin(body.yaw) + body.vz * Math.cos(body.yaw);
     // Space only brakes: unlike S, it never reverses once the car has stopped. In the air it is the air brake at any speed.
     if (!paused && input.down.has("Space") && (signedSpeed > 0.5 || !body.grounded)) brake = 1;
-    // The air brake goes by the brake being down at all: a held throttle cancels S and Down on the ground, but not in the air.
-    const pressed = !paused && (brake > 0 || input.down.has("KeyS") || input.down.has("ArrowDown"));
+    // The air brake goes by the brake being down at all.
+    const pressed = !paused && brake > 0;
+    // Stopped with both held, the throttle wins: the brake would back the car up against it.
+    if (accel > 0 && brake > 0 && signedSpeed < 1 && body.grounded) brake = 0;
     const engineThrottle = Math.max(accel, signedSpeed < 0.5 ? brake : 0);
     if (phase === "countdown") {
       // Numbers, scheduled synth cues and groove share one clock on every restart.
@@ -1198,11 +1213,14 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     if (live.speed) live.speed.textContent = String(Math.round(kmh));
     if (phase === "countdown" || phase === "idle" || engineOff) audio.silenceEngine();
     else {
+      // Driven through a gearbox (Rapier), the sound changes gear with it, and the engine lets off through each change.
+      const gearbox = rapierDrive?.gearbox(track) ?? null;
       audio.engine(dt, {
         speed,
         boost: phase === "running" && body.boost > 0 ? (body.surge ? 2 : 1) : 0,
         normalTopSpeed: TOP,
-        throttle: phase === "finished" ? 0 : engineThrottle,
+        gear: gearbox?.gear,
+        throttle: phase === "finished" || gearbox?.shifting ? 0 : engineThrottle,
         grounded: body.grounded,
         idle: phase === "finished",
         cockpit: save.settings.camera === "cockpit",

@@ -2,11 +2,12 @@ import * as THREE from "three";
 import { KERB, type Span, type Track } from "./track.ts";
 import { gridSweep } from "./roadSweep.ts";
 
-/** The turbo pads' surface colours; the kerbs along each pad take the same colour. */
-export const YELLOW_TURBO = 0xffd21e,
-  RED_TURBO = 0xd9252b;
-const DARK_GREY = 0x34373d,
-  WHITE = 0xf2f4f7,
+/**
+ * The turbo pads: one kind, white with black chevrons, until the game's own look is settled. The kerbs along a pad are black
+ * and white.
+ */
+const WHITE = 0xf2f4f7,
+  BLACK = 0x111317,
   SEAM = 0xc4c9d0;
 // Painted markings lie on the road surface; the offset keeps them from flickering against it.
 const FLUSH = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
@@ -146,16 +147,16 @@ function padMesh(track: Track, spans: Span[], material: THREE.Material) {
   return mesh;
 }
 
-/** Yellow pads with dark grey chevrons, Red Turbo pads with white ones, both on a metal grating from kerb to kerb. */
+/** Every turbo pad alike, the tracks' Red Turbo pads too: white with black chevrons, on a metal grating from kerb to kerb. */
 export function createTurboPads(track: Track, envMap: THREE.Texture) {
   const group = new THREE.Group();
-  if (track.turbos.length) group.add(padMesh(track, track.turbos, turboMaterial(YELLOW_TURBO, DARK_GREY, envMap)));
-  if (track.redTurbos.length) group.add(padMesh(track, track.redTurbos, turboMaterial(RED_TURBO, WHITE, envMap)));
+  const pads = [...track.turbos, ...track.redTurbos].sort((a, b) => a.s0 - b.s0);
+  if (pads.length) group.add(padMesh(track, pads, turboMaterial(WHITE, BLACK, envMap)));
   return group;
 }
 
-/** The turbo colour the kerbs take at `s`, or null off the pads. */
+/** The colour the kerbs take at `s` along a turbo pad, or null off the pads. */
 export function turboKerb(track: Track, s: number) {
   const on = (spans: Span[]) => spans.some((span) => s >= span.s0 && s < span.s1);
-  return on(track.turbos) ? YELLOW_TURBO : on(track.redTurbos) ? RED_TURBO : null;
+  return on(track.turbos) || on(track.redTurbos) ? BLACK : null;
 }

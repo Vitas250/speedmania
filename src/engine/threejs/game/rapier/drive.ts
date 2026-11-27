@@ -62,6 +62,8 @@ export function createRapierDrive(body: CarBody) {
     /** Whether Rapier is driving the car on this track. */
     rapierOn: (track: Track) => active(track),
     clock: () => clock,
+    /** The gear the car is in and whether it is changing gear, while Rapier drives it (see gearbox.ts). */
+    gearbox: (track: Track) => (active(track) && car?.track === track ? { gear: car.gear, shifting: car.shifting > 0 } : null),
     /** The tyres' marks for each step since this was last asked, all four tyres each step (see skidMarks.ts). */
     takeSkids() {
       const taken = skids;

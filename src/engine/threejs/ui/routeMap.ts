@@ -26,8 +26,8 @@ export function createRouteMap(track: Track) {
   const marks = [
     ...paint(track.noGrip, "#bfeaf8"),
     ...paint(track.engineOff, "#ff5a5a"),
-    ...paint(track.turbos, "#ffd21e"),
-    ...paint(track.redTurbos, "#d9252b"),
+    ...paint(track.turbos, "#ffffff"),
+    ...paint(track.redTurbos, "#ffffff"),
     ...paint(track.walls, "#7df7ff"),
   ];
   const ramps = paint(

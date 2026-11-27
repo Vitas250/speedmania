@@ -1,7 +1,8 @@
 import type RAPIER_NS from "@dimforge/rapier3d-deterministic-compat";
 import type { Collider, ColliderDesc, DynamicRayCastVehicleController, RigidBody, World } from "@dimforge/rapier3d-deterministic-compat";
 import * as THREE from "three";
-import { BOOST_TOP, CAR_HALF_LENGTH, CAR_HALF_WIDTH, GRAVITY, STEP, SUPER_TOP, TOP, onRoad, type CarBody, type StepReport } from "../physics.ts";
+import { GRAVITY, STEP, onRoad, type CarBody, type StepReport } from "../physics.ts";
+import { GEAR_STARTS_KMH, SHIFT_SECONDS } from "../gearbox.ts";
 import type { Track } from "../track.ts";
 import { GRASS_TOP, trackMeshes } from "./colliders.ts";
 import { scenerySolids } from "./scenery.ts";
@@ -78,6 +79,28 @@ const GRIP = 1.7,
   SIDE_STIFFNESS = 2;
 /** The air's push onto the road at AIR_SPEED (300 km/h), in g, growing with the square of speed: a racing car's. */
 const DOWNFORCE = 0.8;
+/**
+ * The engine, as acceleration (m/s², a second): at full throttle it drives the car on with a fixed power (`power`, per kg of
+ * car), so the slower the car the harder it pulls, up to what its tyres can put down from a standstill (`traction`). There is
+ * no speed limit: the air holds the car back with the square of its speed, and on the flat the two meet at `top` (m/s, 800
+ * km/h), which the car comes ever closer to and never quite reaches. Downhill it goes faster, uphill slower. Through the
+ * gearbox (gearbox.ts): while a gear changes, the engine drives nothing.
+ */
+const ENGINE = { traction: 40, power: 700, top: 800 / 3.6 };
+/** The air's drag on the car, in m/s² at 1 m/s, growing with the square of speed: on the ground and in the air alike. */
+const AIR_DRAG = ENGINE.power / ENGINE.top ** 3;
+/**
+ * Off the throttle the engine holds the car back (`engine`, a share of its speed a second; on a No-Grip patch, `slick`: its
+ * tyres can hardly pass it on); with the engine off (Engine-Off, a gear change), only the rolling tyres do (`roll`, m/s²).
+ */
+const COAST = { engine: 0.12, slick: 0.04, roll: 0.3 };
+/**
+ * Going down a gear, the car must be this much slower than the speed the gear above starts at, as a share of it: a car
+ * that has just changed up and lost a little speed (a wall scrape, a climb) stays in its gear.
+ */
+const DOWNSHIFT_MARGIN = 0.25;
+/** On a turbo pad the car accelerates this many times as hard as its engine alone would at that speed, throttle or not. */
+const TURBO = 1.5;
 /** The springs are preloaded for up to this many g of load beyond the car's weight. */
 const LEVEL_MOST = 20,
   /** How fast the preload is trimmed to hold the car at its ride height: share per second per metre off it. */
@@ -103,14 +126,56 @@ const SURFACE = { grass: 0.55, noGrip: 0.15 };
  */
 const ICE_TURN = 0.5;
 /**
- * Drift: throttle, brake and steering held together, from this speed (m/s, about 90 km/h): the rear tyres let go of the road
- * sideways, down to `rear` of their grip, and the car swings its tail out to a slip angle the steering sets, up to `angle`
- * (radians) at full lock, and holds it there (turning toward it at `catch` a second for each radian off it), while it carries
- * on round along its path. Steering less, or the other way, swings it back. The brakes, held, only scrub it (`brake` of their
- * bite). It sets in and lets go at these rates a second: letting go of the brake, the rear tyres bite again and the car
- * straightens along its way. Started, it holds down to `hold` m/s.
+ * Drift. It starts with the brake: pressed while steering (more than `steer`), faster than `from` (m/s, 180 km/h). The rear tyres
+ * let go of the road sideways, down to `rear` of their grip, and the car swings its tail out to a slip angle and holds it there
+ * (turning toward it at `catch` a second for each radian off it), while it carries on round along its path.
+ *  - The angle: it starts at `start` (radians). The brake held swings it on out toward `most`, `grow` a second; let go, it
+ *    eases back toward `least` plus `steerAngle` at full lock, `relax` a second. Steering less narrows it, down to half.
+ *    Fading out, the car straightens along its path.
+ *  - It lasts while the car is steered into it and is fast enough: down to `hold` m/s (100 km/h).
+ *  - It ends steering the other way (more than `counter`: the car catches it and straightens, at `cut` a second), letting go of
+ *    the steering (less than `release`), or slowing below `hold` (both fade out, at `off` a second). It sets in at `on`.
+ *  - It always costs speed, the more the wider the angle: the tyres scrub `scrub0` + `scrub` × sin(angle) m/s², a second, and
+ *    the engine's drive goes into spinning the rear tyres, `power` of it. Far less than the brakes, which take 70: a sharp turn
+ *    is quicker drifted than braked for.
+ *  - The steering swings the path's turning round no faster than `yawAccel` (radians a second, a second): a drift is a big,
+ *    heavy slide, not a flick from side to side.
+ *  - The brakes, held, only bite `brake` of their bite: they set the angle, not the speed.
+ *  - The sliding car turns its path harder than its tyres' grip alone would take it round: steered fully into it, at its
+ *    steering's full rate for its speed, times 1 + `bend` × the angle (radians). Wider, sharper, and dearer. The push it takes
+ *    is found step by step (`bendGain`), up to `bendMost` m/s².
  */
-const DRIFT = { from: 25, hold: 12, rear: 0.3, angle: 0.6, catch: 4, brake: 0.1, on: 10, off: 6 };
+const DRIFT = {
+  from: 50,
+  hold: 28,
+  steer: 0.3,
+  counter: 0.2,
+  release: 0.15,
+  start: 0.3,
+  most: 0.6,
+  least: 0.15,
+  steerAngle: 0.2,
+  grow: 0.4,
+  relax: 0.4,
+  rear: 0.15,
+  catch: 8,
+  yawAccel: 4,
+  scrub0: 4,
+  scrub: 12,
+  power: 0.8,
+  brake: 0.1,
+  on: 8,
+  off: 3,
+  cut: 10,
+  bend: 1.4,
+  bendGain: 0.5,
+  bendMost: 150,
+};
+/**
+ * At very high speed a hard turn starts a drift without the brake: steering more than `steer`, faster than `from` (m/s, 420
+ * km/h), for `after` seconds. It lasts down to `hold` m/s, unless the brake is pressed in it: then it is a braked drift (DRIFT).
+ */
+const SLIDE = { from: 117, hold: 105, steer: 0.85, after: 0.3 };
 /** A tyre sliding across its own way faster than this, in m/s, marks the road; fully at `full`. */
 const SKID = { from: 3, full: 9 };
 /** Between the front wheels and the rear: the length that turns the steering into the car's turn. */
@@ -174,6 +239,25 @@ export interface CarWorld {
   steered: number;
   /** How far into a drift the car is, 0 to 1 (see DRIFT). */
   drift: number;
+  /** Whether it is drifting, and how it started: with the brake, or at very high speed (SLIDE). */
+  drifting: "brake" | "speed" | null;
+  /** Which way it drifts: the steering's side as it started, 1 or -1. */
+  driftSide: number;
+  /** The slip angle the drift swings the car to, in radians, before the steering narrows it (see DRIFT). */
+  driftAngle: number;
+  /** How fast the drift is fading out, a second: let go, or caught by steering the other way. */
+  driftOff: number;
+  /** How long the car has been turned hard at very high speed, in seconds (see SLIDE). */
+  slideTime: number;
+  /** The way the car went on its last step, across the road under it, while it knows it; and how fast a drift wants that
+   * path to turn (radians a second), and the push sideways it takes to turn it so (m/s²). See DRIFT. */
+  path: THREE.Vector3;
+  pathKnown: boolean;
+  want: number;
+  bend: number;
+  /** The gear it is in, from 1 (see gearbox.ts), and how long its gear change has left to go, in seconds. */
+  gear: number;
+  shifting: number;
   /** The grass's collider, to tell the tyres on it. */
   grass: number;
   /** Each wheel's tyre after the last step: where it touches, and whether and how hard it slides (see SKID). */
@@ -297,6 +381,17 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
     trim: 0,
     steered: 1,
     drift: 0,
+    drifting: null,
+    driftSide: 1,
+    driftAngle: 0,
+    driftOff: DRIFT.off,
+    slideTime: 0,
+    path: new THREE.Vector3(),
+    pathKnown: false,
+    want: 0,
+    bend: 0,
+    gear: 1,
+    shifting: 0,
     grass,
     skids: WHEELS.map(() => ({ on: false, x: 0, y: 0, z: 0, ax: 0, ay: 0, az: 0, strength: 0, grass: false })),
     drivable: (collider: Collider) => drivable.has(collider.handle),
@@ -328,6 +423,105 @@ export function placeCar(w: CarWorld, body: CarBody) {
   spot.set(body.vx, body.vy, body.vz).applyQuaternion(turn);
   w.chassis.setLinvel(spot, true);
   w.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  // Put down afresh: in the gear for its speed, not drifting.
+  w.gear = gearFor(Math.hypot(body.vx, body.vy, body.vz) * 3.6);
+  w.shifting = w.drift = w.slideTime = w.bend = 0;
+  w.drifting = null;
+  w.pathKnown = false;
+}
+
+/**
+ * A drift's path (see DRIFT): it wants to turn as fast as the steering's full rate for its speed, times how far it is steered
+ * into the drift and 1 + `bend` × its angle; the push across the path that turns it so is kept step by step, from how fast
+ * the path did turn on the last step. Out of a drift, the push lets go.
+ */
+function bendPath(w: CarWorld, velocity: { x: number; y: number; z: number }, steer: number) {
+  const dt = STEP;
+  const rising = velocity.x * up.x + velocity.y * up.y + velocity.z * up.z;
+  flight.set(velocity.x - up.x * rising, velocity.y - up.y * rising, velocity.z - up.z * rising);
+  const speed = flight.length();
+  if (speed < 3) {
+    w.pathKnown = false;
+    w.bend = 0;
+    return;
+  }
+  flight.multiplyScalar(1 / speed);
+  const turned = w.pathKnown ? Math.asin(Math.max(-1, Math.min(1, lever.crossVectors(w.path, flight).dot(up)))) / dt : 0;
+  if (w.drifting && w.pathKnown) {
+    const into = Math.max(0, Math.min(1, steer * w.driftSide)),
+      wanted = -w.driftSide * into * (2.3 / (1 + speed / 75)) * (1 + DRIFT.bend * w.driftAngle),
+      most = DRIFT.yawAccel * dt;
+    // From the path's own turning as the drift starts, swung round no faster than `yawAccel`.
+    if (!w.bend) w.want = turned;
+    w.want += Math.max(-most, Math.min(most, wanted - w.want));
+    w.bend = Math.max(-DRIFT.bendMost, Math.min(DRIFT.bendMost, w.bend + (w.want - turned) * speed * DRIFT.bendGain));
+  } else w.bend *= Math.exp(-10 * dt);
+  if (Math.abs(w.bend) > 1e-3) {
+    across.crossVectors(up, flight).multiplyScalar(w.bend * MASS * dt);
+    w.chassis.applyImpulse({ x: across.x, y: across.y, z: across.z }, true);
+  }
+  w.path.copy(flight);
+  w.pathKnown = true;
+}
+
+/** The gear for a speed in km/h. */
+function gearFor(kmh: number) {
+  let gear = 1;
+  while (gear < GEAR_STARTS_KMH.length && kmh >= GEAR_STARTS_KMH[gear]) gear++;
+  return gear;
+}
+
+/**
+ * The gearbox, on the ground: up a gear as the car reaches the next one's speed, one gear at a time, each change taking
+ * SHIFT_SECONDS with the engine driving nothing; slowing well below a gear's speed (DOWNSHIFT_MARGIN), straight down to the
+ * gear for its speed, at once (the engine is revved to match). None starts while a change is going on.
+ */
+function shiftGears(w: CarWorld, kmh: number) {
+  if (w.shifting > 0) return;
+  if (w.gear < GEAR_STARTS_KMH.length && kmh >= GEAR_STARTS_KMH[w.gear]) {
+    w.gear++;
+    w.shifting = SHIFT_SECONDS;
+  } else while (w.gear > 1 && kmh < GEAR_STARTS_KMH[w.gear - 1] * (1 - DOWNSHIFT_MARGIN)) w.gear--;
+}
+
+/** The engine's drive at full throttle at a speed (m/s), as acceleration (see ENGINE). */
+const engineDrive = (speed: number) => Math.min(ENGINE.traction, ENGINE.power / Math.max(speed, 1));
+
+/**
+ * Whether the car starts, holds or ends a drift this step (see DRIFT and SLIDE), and how far into it it is. Only on the ground:
+ * in the air a drift holds as it is, and lands with the car.
+ */
+function steerDrift(w: CarWorld, steer: number, brake: number, speed: number, grounded: boolean) {
+  const dt = STEP;
+  if (grounded) {
+    // Turned hard at very high speed, for long enough: a slide, without the brake.
+    w.slideTime = !w.drifting && speed > SLIDE.from && Math.abs(steer) > SLIDE.steer ? w.slideTime + dt : 0;
+    const start = brake > 0 && Math.abs(steer) > DRIFT.steer && speed > DRIFT.from ? "brake" : w.slideTime > SLIDE.after ? "speed" : null;
+    if (!w.drifting && start) {
+      w.drifting = start;
+      w.driftSide = Math.sign(steer);
+      w.driftAngle = Math.max(DRIFT.start, w.drift * w.driftAngle);
+      w.slideTime = 0;
+    }
+    if (w.drifting) {
+      if (brake > 0) w.drifting = "brake";
+      // Steering into the drift, as a share of full lock: negative, steering out of it.
+      const into = steer * w.driftSide;
+      if (into < -DRIFT.counter) {
+        w.drifting = null;
+        w.driftOff = DRIFT.cut;
+      } else if (into < DRIFT.release || speed < (w.drifting === "brake" ? DRIFT.hold : SLIDE.hold)) {
+        w.drifting = null;
+        w.driftOff = DRIFT.off;
+      } else {
+        const toward = brake > 0 ? DRIFT.most : DRIFT.least + DRIFT.steerAngle * Math.min(1, into),
+          rate = (brake > 0 ? DRIFT.grow : DRIFT.relax) * dt;
+        w.driftAngle += Math.max(-rate, Math.min(rate, toward - w.driftAngle));
+      }
+    }
+  }
+  w.drift += ((w.drifting ? 1 : 0) - w.drift) * (1 - Math.exp(-(w.drifting ? DRIFT.on : w.driftOff) * dt));
+  if (w.drift < 1e-3 && !w.drifting) w.drift = 0;
 }
 
 /**
@@ -402,10 +596,10 @@ function turnOf(track: Track, s: number, out: THREE.Quaternion) {
 }
 
 /**
- * One step of the car in its Rapier world. The engine, brakes and coasting work exactly as the game's own physics does them
- * (the same acceleration, top speeds and turbo boosts), pushing the car along its nose while its wheels are on something; the
- * steering turns the front wheels so the car turns as sharply as it does in the game. Everything else (the suspension, grip,
- * gravity, every collision) is Rapier's. Writes the result into the game's car body.
+ * One step of the car in its Rapier world. The engine (through its gearbox), the brakes, coasting, the turbo pads and the drift
+ * push the car along and across its way while its wheels are on something (see ENGINE, TURBO, DRIFT); the steering turns the
+ * front wheels so the car turns as sharply as it does in the game. Everything else (the suspension, grip, gravity, the air,
+ * every collision) is Rapier's. Writes the result into the game's car body.
  */
 export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: number, brake: number, report: StepReport, pressed = brake > 0) {
   const { chassis, vehicle, world, track } = w;
@@ -434,31 +628,48 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     held += force * surface[i];
   }
   const grips = load > 0 ? held / load : 1;
-  // Drift: throttle, brake and steering together, fast enough (see DRIFT). Once going it holds as the car slows.
-  const drifting =
-    grounded && accel > 0 && brake > 0 && Math.abs(steer) > 0.3 && (along > DRIFT.from || (w.drift > 0.5 && along > DRIFT.hold));
-  w.drift += ((drifting ? 1 : 0) - w.drift) * (1 - Math.exp(-(drifting ? DRIFT.on : DRIFT.off) * STEP));
+  steerDrift(w, steer, brake, speedBefore, grounded);
+  // How far the car's path is swung off its nose: positive, sliding to its right.
+  up.set(0, 1, 0).applyQuaternion(quat);
+  side.crossVectors(up, forward);
+  const slip = Math.atan2(-(velocity.x * side.x + velocity.y * side.y + velocity.z * side.z), along);
+  // The air, on the ground and in the air alike, holds the car back with the square of its speed (see ENGINE).
+  if (speedBefore > 1) {
+    const air = -AIR_DRAG * speedBefore * MASS * dt;
+    chassis.applyImpulse({ x: velocity.x * air, y: velocity.y * air, z: velocity.z * air }, true);
+  }
 
   let sideGrip = 0;
   if (grounded) {
     // Downforce: the air presses a fast car onto the road it is on, in proportion to the square of its speed, and so the
-    // tyres grip harder. Only with its wheels on the road: in the air, the car flies as it would without it.
+    // tyres grip harder. Only with its wheels on the road: in the air, the car flies as it would without it. Square to the
+    // airflow, as a wing's push is: along the car's up, it would drive a car riding a fraction nose down on along the road.
     up.set(0, 1, 0).applyQuaternion(quat);
+    if (speedBefore > 1) {
+      flight.set(velocity.x / speedBefore, velocity.y / speedBefore, velocity.z / speedBefore);
+      normal.copy(up).addScaledVector(flight, -up.dot(flight)).normalize();
+    } else normal.copy(up);
     const press = -MASS * GRAVITY * DOWNFORCE * (along / AIR_SPEED) ** 2 * (wheelsDown / WHEELS.length) * dt;
-    chassis.applyImpulse({ x: up.x * press, y: up.y * press, z: up.z * press }, true);
+    chassis.applyImpulse({ x: normal.x * press, y: normal.y * press, z: normal.z * press }, true);
     // The game's own drive, as a change of speed along the nose this step.
     // No-Grip and Engine-Off are stretches of the road: on the grass beside them, or under them, the car drives as anywhere.
     const road = onRoad(track, body),
       slick = road && track.onNoGrip(body.s),
-      dead = road && track.onEngineOff(body.s),
-      top = body.boost > 0 ? (body.surge ? SUPER_TOP : BOOST_TOP) : TOP;
+      dead = road && track.onEngineOff(body.s);
+    shiftGears(w, speedBefore * 3.6);
+    const connected = !dead && w.shifting === 0,
+      // At the car's whole speed, not how fast it goes along its nose: a car sliding crooked (drifting) gets no more drive
+      // for it.
+      engine = engineDrive(Math.max(along, speedBefore));
     let v = along,
       drag = 0;
-    // Up to the top speed of the car's whole speed, not of how fast it goes along its nose: a car sliding crooked (drifting)
-    // is not driven on past its top speed by it.
-    if (accel > 0 && !dead) v += accel * (body.boost > 0 ? (body.surge ? 95 : 70) : 46) * Math.max(0, 1 - Math.max(v, speedBefore) / top) * dt;
-    // Coasting, the air and the rolling tyres slow it: not the tyres' grip, which it does not use.
-    else drag = v * (slick ? 0.08 : dead ? 0.1 : 0.35) * dt;
+    // The engine; drifting, much of it goes into spinning the rear tyres (see DRIFT).
+    if (accel > 0 && connected) v += accel * engine * (1 - w.drift * DRIFT.power) * dt;
+    // Off the throttle, the engine holds it back; out of gear or switched off, only the rolling tyres do. Not the tyres'
+    // grip, which it does not use.
+    else drag = (connected ? v * (slick ? COAST.slick : COAST.engine) : Math.sign(v) * Math.min(Math.abs(v), COAST.roll)) * dt;
+    // A turbo pad drives it on as hard as half its engine again, whatever the throttle and the gearbox (see TURBO).
+    if (body.inTurbo) v += (TURBO - 1) * engine * dt;
     // Drifting, the brakes held only scrub the car (see DRIFT).
     const brakes = 1 - w.drift * (1 - DRIFT.brake);
     if (brake > 0 && (v > 1 || !dead)) v = v > 1 ? v - 70 * brakes * brake * dt : Math.max(v - 26 * brakes * brake * dt, -22);
@@ -487,7 +698,21 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     const left = grip > 0 ? sideGrip / grip : 1;
     for (let i = 0; i < WHEELS.length; i++)
       vehicle.setWheelFrictionSlip(i, GRIP * surface[i] * left * (WHEELS[i].front ? 1 : 1 - w.drift * (1 - DRIFT.rear)));
+    // Drifting, the sliding tyres scrub the car's speed, the more the wider its angle (see DRIFT): against its way, along the
+    // road.
+    if (w.drift > 0 && speedBefore > 1) {
+      const scrub = -(DRIFT.scrub0 + DRIFT.scrub * Math.abs(Math.sin(slip))) * w.drift * MASS * dt,
+        rising = velocity.x * up.x + velocity.y * up.y + velocity.z * up.z;
+      flight.set(velocity.x - up.x * rising, velocity.y - up.y * rising, velocity.z - up.z * rising);
+      const flat = flight.length();
+      if (flat > 1) chassis.applyImpulse({ x: (flight.x / flat) * scrub, y: (flight.y / flat) * scrub, z: (flight.z / flat) * scrub }, true);
+    }
+    bendPath(w, velocity, steer);
+  } else {
+    w.pathKnown = false;
+    w.bend = 0;
   }
+  w.shifting = Math.max(0, w.shifting - dt);
   // Steering: the car turns at the game's own rate for its speed, as it does in the game's own physics (an arcade racer's
   // steering: the tyres point where the car turns and grip it round, they do not slide it into a spin). The front wheels
   // turn to match, so the tyres agree with the turn.
@@ -499,7 +724,10 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     arcade = Math.max(0, Math.min(1, (speed - ARCADE.from) / (ARCADE.to - ARCADE.from)));
   // The front wheels point where the steering turns them, going forward or back: reversing, the car's nose then swings the
   // other way, as a real car's does and as the game's steering has it.
-  for (let i = 0; i < WHEELS.length; i++) vehicle.setWheelSteering(i, WHEELS[i].front ? -steer * angle : 0);
+  // Drifting, the front wheels are turned on round to point along the car's path, as a driver catches a slide: else they
+  // would slide across it, braking the car as hard as their full grip and swinging its nose on round.
+  const caught = Math.max(-0.6, Math.min(0.6, -steer * angle - slip * w.drift));
+  for (let i = 0; i < WHEELS.length; i++) vehicle.setWheelSteering(i, WHEELS[i].front ? caught : 0);
   if (grounded) {
     // The turn about the car's own up, set to the steering's; how it pitches stays the physics'.
     up.set(0, 1, 0).applyQuaternion(quat);
@@ -522,11 +750,13 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     // On ice, the steering pivots the car while it slides on (see ICE_TURN).
     const ice = 1 - Math.min(1, grips / 0.5);
     turnTo += (yawRate * ICE_TURN - turnTo) * ice;
-    // Drifting, the car turns as its path does and swings its tail out to the slip angle the steering sets (see DRIFT).
+    // Drifting, the car turns as its path does (see bendPath) and swings its tail out to the drift's slip angle, narrower as
+    // the steering eases (see DRIFT). Fading out of a drift, it straightens: its nose swings back along its path as the rear
+    // tyres bite again.
     if (w.drift > 0 && speed > 3) {
-      side.crossVectors(up, forward);
-      const slip = Math.atan2(-(velocity.x * side.x + velocity.y * side.y + velocity.z * side.z), along),
-        drifted = turnTo + (-steer * DRIFT.angle - slip) * DRIFT.catch;
+      const into = Math.max(0, Math.min(1, steer * w.driftSide)),
+        angled = w.drifting ? -w.driftSide * w.driftAngle * (0.5 + 0.5 * into) : 0,
+        drifted = (w.drifting && w.pathKnown ? w.want : turnTo) + (angled - slip) * DRIFT.catch;
       turnTo += (drifted - turnTo) * w.drift;
     }
     // Against a wall, the steering lets go of how the car turns: the wall's push on its corner and the tyres turn it, as they
@@ -802,23 +1032,21 @@ export function readCar(w: CarWorld, body: CarBody) {
   body.lat = where.lat;
 }
 
-/** Turbo pads boost the car as they do in the game's own physics, driving along their arrows. */
+/**
+ * Whether the car is on a turbo pad, going the way of its arrows: the next step drives it on harder (see TURBO). Every pad
+ * alike, the tracks' Red Turbo pads too. Its boost is only for the engine's sound now: it lingers a moment after the pad.
+ */
 function turbo(body: CarBody, track: Track, report: StepReport) {
+  let inTurbo = false;
   // Off the road, on the grass or under it, there are no pads under it.
   if (body.grounded && onRoad(track, body)) {
-    const surge = track.onRedTurbo(body.s, body.lat),
-      inTurbo = surge || track.onTurbo(body.s, body.lat);
     const heading = Math.atan2(Math.sin(body.yaw), Math.cos(body.yaw));
     track.at(body.s, point);
-    const facing = Math.cos(heading - point.heading) > 0;
-    if (inTurbo && facing) {
-      body.boost = Math.max(body.boost, surge ? 3.2 : 1.8);
-      if (surge) body.surge = true;
-    }
-    report.turbo = inTurbo && facing && !body.inTurbo;
-    body.inTurbo = inTurbo && facing;
+    inTurbo = (track.onTurbo(body.s, body.lat) || track.onRedTurbo(body.s, body.lat)) && Math.cos(heading - point.heading) > 0;
   }
-  body.boost = Math.max(0, body.boost - STEP);
-  if (!body.boost) body.surge = false;
+  report.turbo = inTurbo && !body.inTurbo;
+  body.inTurbo = inTurbo;
+  body.surge = false;
+  body.boost = inTurbo ? 0.4 : Math.max(0, body.boost - STEP);
 }
 const point = { x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 };

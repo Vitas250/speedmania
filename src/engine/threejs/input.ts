@@ -43,6 +43,11 @@ export function registerInput(host: HTMLElement, target: Window = window, doc: D
       x: Number(down.has("KeyD") || down.has("ArrowRight")) - Number(down.has("KeyA") || down.has("ArrowLeft")),
       y: Number(down.has("KeyW") || down.has("ArrowUp")) - Number(down.has("KeyS") || down.has("ArrowDown")),
     }),
+    /** The throttle and the brake, each on its own: held together, both are on. */
+    pedals: () => ({
+      throttle: Number(down.has("KeyW") || down.has("ArrowUp")),
+      brake: Number(down.has("KeyS") || down.has("ArrowDown")),
+    }),
     dispose() {
       if (disposed) return;
       disposed = true;
