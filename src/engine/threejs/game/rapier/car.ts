@@ -116,11 +116,16 @@ const COAST = { engine: 0.12, slick: 0.04, roll: 0.3 };
  */
 const DOWNSHIFT_MARGIN = 0.25;
 /**
- * On a turbo pad the car is driven on by `push` m/s² more than its engine (about 2.5 g), throttle or not, from the moment it
- * meets the pad to the moment it leaves it: the same kick at any speed, where the engine's own pull fades as the car goes
- * faster. It fades out toward the car's top speed, as the cube of its share of it, so a pad never carries the car past it.
+ * A turbo pad pushes the car along its arrows with `push` m/s² (about 3 g), throttle or not, from the moment it meets the pad to
+ * the moment it leaves it: the same kick at any speed, where the engine's own pull fades as the car goes faster. The pad
+ * pushes the car, its tyres do not: so it comes on top of all the drive the tyres can put down, which at low speed is already
+ * all the engine's. Going the arrows' way, it fades out toward the car's top speed, as the cube of its share of it, so a pad
+ * never carries the car past it. Driven onto against its arrows, it pushes the car back just as hard: it slows it, stops it
+ * and carries it back off the way it came.
  */
-const TURBO = { push: 25 };
+const TURBO = { push: 30 };
+/** On the grass the engine drives the car this much more weakly than on the road: it accelerates half again as slowly. */
+const GRASS_DRIVE = 1 / 1.5;
 /** The springs are preloaded for up to this many g of load beyond the car's weight. */
 const LEVEL_MOST = 20,
   /** How fast the preload is trimmed to hold the car at its ride height: share per second per metre off it. */
@@ -730,14 +735,18 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   const grounded = wheelsDown > 0;
   // Each tyre's grip on what it stands on (see SURFACE), and all four's together, by how hard each is pressed.
   let load = 0,
-    held = 0;
+    held = 0,
+    grassy = 0;
   for (let i = 0; i < WHEELS.length; i++) {
     surface[i] = surfaceGrip(w, body, i);
     if (!vehicle.wheelIsInContact(i)) continue;
     const force = vehicle.wheelSuspensionForce(i) ?? 0;
     load += force;
     held += force * surface[i];
+    if (surface[i] === SURFACE.grass) grassy += force;
   }
+  // The share of the car's weight on the grass.
+  const onGrass = load > 0 ? grassy / load : 0;
   const grips = load > 0 ? held / load : 1;
   // How firmly the road presses on the tyres, for the anti-roll bars, slow (see HOLD).
   // The springs' squeeze: each carries a quarter of the car's weight squeezed by SAG.
@@ -777,7 +786,8 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     const connected = !dead && w.shifting === 0,
       // At the car's whole speed, not how fast it goes along its nose: a car sliding crooked (drifting) gets no more drive
       // for it.
-      engine = engineDrive(Math.max(along, speedBefore));
+      // On the grass, weaker (see GRASS_DRIVE), by the share of the car's weight on it.
+      engine = engineDrive(Math.max(along, speedBefore)) * (1 - onGrass * (1 - GRASS_DRIVE));
     let v = along,
       drag = 0;
     // The engine; drifting, much of it goes into spinning the rear tyres (see DRIFT).
@@ -785,8 +795,6 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     // Off the throttle, the engine holds it back; out of gear or switched off, only the rolling tyres do. Not the tyres'
     // grip, which it does not use.
     else drag = (connected ? v * (slick ? COAST.slick : COAST.engine) : Math.sign(v) * Math.min(Math.abs(v), COAST.roll)) * dt;
-    // A turbo pad drives it on hard, whatever the throttle and the gearbox (see TURBO).
-    if (body.inTurbo) v += TURBO.push * Math.max(0, 1 - (speedBefore / ENGINE.top) ** 3) * dt;
     // Drifting, the brakes held only scrub the car (see DRIFT).
     const brakes = 1 - Math.min(1, 4 * w.drift) * (1 - DRIFT.brake);
     if (brake > 0 && (v > 1 || !dead)) v = v > 1 ? v - 70 * brakes * brake * dt : Math.max(v - 26 * brakes * brake * dt, -22);
@@ -812,6 +820,16 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
       drive.multiplyScalar(level > 0.3 ? push / level : 0);
     } else drive.copy(forward).multiplyScalar(push);
     chassis.applyImpulse({ x: drive.x, y: drive.y, z: drive.z }, true);
+    // A turbo pad pushes the car along its arrows, on top of what its tyres do (see TURBO).
+    if (body.inTurbo) {
+      // Along the car's nose over the road: forward on a car facing the arrows, back on one facing against them.
+      const way = body.against ? -1 : 1,
+        kick = way * TURBO.push * (way > 0 && along > 0 ? Math.max(0, 1 - (speedBefore / ENGINE.top) ** 3) : 1) * MASS * dt;
+      lever.copy(forward);
+      if (ground.lengthSq() > 0) lever.addScaledVector(ground, -forward.dot(ground));
+      const level = lever.length();
+      if (level > 0.3) chassis.applyImpulse({ x: (lever.x / level) * kick, y: (lever.y / level) * kick, z: (lever.z / level) * kick }, true);
+    }
     const used = Math.abs(change) / dt;
     sideGrip = Math.sqrt(Math.max(0, grip * grip - used * used));
     // Each tyre sideways: what is left of its grip on its own surface; drifting, they hand the car over to the slide.
@@ -1172,20 +1190,26 @@ export function readCar(w: CarWorld, body: CarBody) {
 }
 
 /**
- * Whether the car is on a turbo pad, going the way of its arrows: the next step drives it on harder (see TURBO). Every pad
- * alike, the tracks' Red Turbo pads too. Its boost is only for the engine's sound now: it lingers a moment after the pad.
+ * Whether the car is on a turbo pad, and facing the way of its arrows or against them: the next step pushes it along them (see
+ * TURBO). Every pad alike, the tracks' Red Turbo pads too. Its boost is only for the engine's sound now: it lingers a moment
+ * after the pad.
  */
 function turbo(body: CarBody, track: Track, report: StepReport) {
-  let inTurbo = false;
+  let inTurbo = false,
+    against = false;
   // Off the road, on the grass or under it, there are no pads under it.
   if (body.grounded && onRoad(track, body)) {
     const heading = Math.atan2(Math.sin(body.yaw), Math.cos(body.yaw));
     track.at(body.s, point);
-    inTurbo = (track.onTurbo(body.s, body.lat) || track.onRedTurbo(body.s, body.lat)) && Math.cos(heading - point.heading) > 0;
+    inTurbo = track.onTurbo(body.s, body.lat) || track.onRedTurbo(body.s, body.lat);
+    // Facing against its arrows, the pad pushes the car back (see TURBO).
+    against = inTurbo && Math.cos(heading - point.heading) < 0;
   }
-  report.turbo = inTurbo && !body.inTurbo;
+  // The boost's sound and the engine's rev-up are for a car the pad drives on, not one it pushes back.
+  report.turbo = inTurbo && !against && !(body.inTurbo && !body.against);
   body.inTurbo = inTurbo;
+  body.against = against;
   body.surge = false;
-  body.boost = inTurbo ? 0.4 : Math.max(0, body.boost - STEP);
+  body.boost = inTurbo && !against ? 0.4 : Math.max(0, body.boost - STEP);
 }
 const point = { x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 };

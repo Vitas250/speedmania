@@ -17,6 +17,8 @@ import { RAPIER_MODE } from "./rapier/mode.ts";
 import { createRapierDrive } from "./rapier/drive.ts";
 import { createContactShadows } from "./contactShadows.ts";
 import { createSkidMarks } from "./skidMarks.ts";
+import { CAR_HULL } from "./carShape.ts";
+import { underGate } from "./gateShape.ts";
 import { SHADOW_REACH, aimSun } from "./sunShadow.ts";
 import { FOG_DENSITY, SKIES, createStadium } from "./scenery.ts";
 import {
@@ -146,7 +148,15 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
  * takes a fifth of a second to get there, and back toward the middle (letting go, or swapping sides) at `back`, twice as
  * fast. A gamepad's stick steers as far as it is pushed, at once.
  */
-const KEY_STEER = { on: 5, back: 10 };
+const KEY_STEER = { on: 5, back: 10, grass: 2 / 3 };
+/**
+ * Below this speed (m/s, 50 km/h) with the throttle and the brake both held, the brake wins and the throttle does nothing:
+ * stopped, the car reverses on S (Space only stops it). Faster, both work together (a drift's brake with the throttle on). With the throttle winning at a
+ * standstill instead, the car crept forward until the brake caught it, and hung at a crawl between the two.
+ */
+const BOTH_PEDALS = 14;
+/** How high the car stands, from the bottom of its wheels to its roll hoop (carShape.ts), for passing under the arches. */
+const CAR_TALL = Math.max(...CAR_HULL.map(([, y]) => y));
 
 /**
  * The other players whose ghosts are picked in each track's in-game records panel, by username: kept for this visit only,
@@ -1005,7 +1015,9 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     if (phase !== "running" || finishAt !== null) return;
     // Only on the road: driving past a line on the grass beside it, or under it, crosses nothing.
     if (!onRoad(track, body)) return;
-    const crossed = (line: number) => from < line && body.s >= line;
+    // And only through its arch: under the band, not flying over it or hitting it on the way.
+    const through = (line: number) => underGate(track.half(line), body.lat, body.y - track.ground(body.s, body.lat), CAR_TALL);
+    const crossed = (line: number) => from < line && body.s >= line && through(line);
     const crossTime = (line: number) => start + (STEP * (line - from)) / Math.max(body.s - from, 1e-6);
     const next = track.checkpoints[checkpoint];
     if (next !== undefined && crossed(next)) crossCheckpoint(checkpoint, crossTime(next));
@@ -1127,7 +1139,9 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     const axis = paused ? { x: 0, y: 0 } : input.axis(),
       keys = paused ? { throttle: 0, brake: 0 } : input.pedals();
     const wanted = paused ? 0 : clamp(axis.x + live.touch.steer, -1, 1);
-    const swing = (wanted !== 0 && keySteer * wanted >= 0 ? KEY_STEER.on : KEY_STEER.back) * dt;
+    // On the grass the steering keys turn the wheels more slowly, `grass` as fast: full lock in 0.3 s.
+    const grass = body.grounded && !onRoad(track, body) ? KEY_STEER.grass : 1;
+    const swing = (wanted !== 0 && keySteer * wanted >= 0 ? KEY_STEER.on * grass : KEY_STEER.back) * dt;
     keySteer = paused ? 0 : keySteer + clamp(wanted - keySteer, -swing, swing);
     // The throttle and the brake work each on its own, held together too: the brake is one brake, on S, Down and Space alike.
     let steer = paused ? 0 : clamp(keySteer + pad.steer, -1, 1),
@@ -1139,8 +1153,8 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     if (!paused && input.down.has("Space") && (signedSpeed > 0.5 || !body.grounded)) brake = 1;
     // The air brake goes by the brake being down at all.
     const pressed = !paused && brake > 0;
-    // Stopped with both held, the throttle wins: the brake would back the car up against it.
-    if (accel > 0 && brake > 0 && signedSpeed < 1 && body.grounded) brake = 0;
+    // Slow with both held, the brake wins (see BOTH_PEDALS).
+    if (accel > 0 && (brake > 0 || (!paused && input.down.has("Space"))) && signedSpeed < BOTH_PEDALS) accel = 0;
     const engineThrottle = Math.max(accel, signedSpeed < 0.5 ? brake : 0);
     if (phase === "countdown") {
       // Numbers, scheduled synth cues and groove share one clock on every restart.

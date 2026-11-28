@@ -45,6 +45,16 @@ export function gateSize(half: number): GateSize {
   return { half, t, depth: 1.75 * t, yc, outer, inner: outer - t, ring: outer - t - t / 3, top: yc + outer, footIn: half + 1.25, footOut: half + 3.15 };
 }
 
+/**
+ * Whether a car `tall` metres high, its bottom `above` metres over the road, `lat` metres across it from the middle, fits under
+ * the arch's band there: it passes through the arch, not over it and not into it. A start, checkpoint or finish counts only
+ * so.
+ */
+export function underGate(half: number, lat: number, above: number, tall: number) {
+  const { yc, inner } = gateSize(half);
+  return Math.abs(lat) < inner && above + tall <= yc + Math.sqrt(inner * inner - lat * lat);
+}
+
 /** The angle from upright at which a circle of radius `r` round (0, yc) comes down to height `y`. */
 const reach = (r: number, yc: number, y: number) => Math.acos(THREE.MathUtils.clamp((y - yc) / r, -1, 1));
 
