@@ -40,6 +40,11 @@ export interface TrackRecord {
 export interface Save {
   /** One-time engine-volume reset; later player adjustments remain unchanged. */
   engineVolumeResetApplied: boolean;
+  /**
+   * One-time records reset for the game's new physics (Rapier): best times and ghosts set with the old physics are dropped
+   * once; settings and the car's colours stay.
+   */
+  physicsRecordsResetApplied: boolean;
   settings: Settings;
   garage: Garage;
   /** Records by track number. */
@@ -56,6 +61,7 @@ export const RACE_ONLINE_SWITCH = import.meta.env.DEV;
 
 const defaults = (): Save => ({
   engineVolumeResetApplied: true,
+  physicsRecordsResetApplied: true,
   settings: { volume: 0.8, engineVolume: 0.5, muted: false, camera: "chase", ghost: true, quality: "high", grass: "high", antialias: true, campaignOnline: true },
   garage: { ...DEFAULT_GARAGE },
   tracks: {},
@@ -80,12 +86,15 @@ export function loadSave(): Save {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as (Partial<Omit<Save, "tracks">> & { tracks?: Record<number, SavedRecord> } & SavedRecord) | null;
     if (!raw) return base;
-    const resetEngineVolume = raw.engineVolumeResetApplied !== true;
+    const resetEngineVolume = raw.engineVolumeResetApplied !== true,
+      resetRecords = raw.physicsRecordsResetApplied !== true;
     const engineVolume = resetEngineVolume ? base.settings.engineVolume : raw.settings?.engineVolume;
     const tracks: Record<number, TrackRecord> = {};
-    for (const [id, entry] of Object.entries(raw.tracks ?? {})) tracks[Number(id)] = record(entry);
-    // Saves from before the campaign hold Sunline Sprint's record at the top level.
-    if (!raw.tracks && (raw.best || raw.previous != null)) tracks[1] = record(raw);
+    if (!resetRecords) {
+      for (const [id, entry] of Object.entries(raw.tracks ?? {})) tracks[Number(id)] = record(entry);
+      // Saves from before the campaign hold Sunline Sprint's record at the top level.
+      if (!raw.tracks && (raw.best || raw.previous != null)) tracks[1] = record(raw);
+    }
     const save: Save = {
       ...base,
       settings: {
@@ -100,7 +109,7 @@ export function loadSave(): Save {
     };
     // Persist the new volume and marker together, even before the player changes a setting.
     // Other players' ghost picks last only for a visit: picks an older save still holds are dropped from it.
-    if (resetEngineVolume || "ghosts" in raw) storeSave(save);
+    if (resetEngineVolume || resetRecords || "ghosts" in raw) storeSave(save);
     return save;
   } catch {
     return base;
