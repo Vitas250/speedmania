@@ -1,0 +1,16 @@
+track 1: touching
+track 2: touching
+track 3: touching
+track 4: touching
+track 5: touching
+track 6: touching
+track 7: touching
+track 8: touching
+track 9: touching
+track 10: touching
+track 11: touching
+track 12: touching
+track 13: touching
+track 14: touching
+track 15: touching
+0/340 flagged; touching gap median 1.3cm, 90% 3.3cm

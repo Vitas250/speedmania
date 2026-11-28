@@ -23,6 +23,8 @@ export const GROUND = -0.6;
 export const DECK = 1.2;
 /** How far the road's solid sides reach below it. */
 export const SKIRT = 14;
+/** A bridge's deck clears the ground by at least this, in metres, where it stands on pillars, open beneath. */
+export const DECK_CLEAR = 2;
 
 export type SkyName = "sunset" | "midday" | "afternoon" | "dusk" | "night";
 
@@ -129,6 +131,21 @@ export const createFrame = (): Frame => ({ x: 0, y: 0, z: 0, lx: 1, ly: 0, lz: 0
 
 export type Track = ReturnType<typeof createTrack>;
 
+/**
+ * How far below the road its sides come down at s (and its underside, between them): on a loop or a wall ride, and on the bridge
+ * where its deck clears the ground by DECK_CLEAR, to the deck's underside, open beneath; elsewhere into the ground, solid. Up
+ * the ramp onto a bridge, where its deck still runs low over the ground, the ramp is solid, an embankment: open, it left a
+ * gap narrowing to nothing under the deck that a car beside the ramp slid into.
+ */
+export function sideFoot(track: Track, s: number) {
+  if (track.special(s)) return -DECK;
+  const bridge = track.def.bridge;
+  if (!bridge || s < bridge.s0 || s > bridge.s1) return -SKIRT;
+  const W = track.half(s),
+    lowest = Math.min(track.ground(s, -W), track.ground(s, 0), track.ground(s, W));
+  return lowest - DECK - GROUND >= DECK_CLEAR ? -DECK : -SKIRT;
+}
+
 const within = (spans: Span[], s: number) => spans.some((span) => s >= span.s0 && s <= span.s1);
 
 export function createTrack(def: TrackDef) {
@@ -233,7 +250,7 @@ export function createTrack(def: TrackDef) {
   // A bridge stands on a pair of pillars every 48 m, wherever its deck is high enough to need them.
   const piers: number[] = [];
   if (def.bridge) {
-    for (let s = def.bridge.s0 + 24; s < def.bridge.s1; s += 48) if (sampled(py, s) - DECK - GROUND >= 2) piers.push(s);
+    for (let s = def.bridge.s0 + 24; s < def.bridge.s1; s += 48) if (sampled(py, s) - DECK - GROUND >= DECK_CLEAR) piers.push(s);
   }
   // A pillar's head is level, so where the deck banks steeply it stands up through the low side, a metre or more
   // over the kerb. That is a solid block, from where it clears the road by a wheel's ride height out to the wall.

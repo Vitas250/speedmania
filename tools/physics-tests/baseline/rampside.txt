@@ -1,0 +1,12 @@
+track 1: 1 ramps, no invisible walls
+track 3: 1 ramps, no invisible walls
+track 5: 6 ramps, no invisible walls
+track 7: 1 ramps, no invisible walls
+track 8: 2 ramps, no invisible walls
+track 9: 1 ramps, no invisible walls
+track 11: 1 ramps, no invisible walls
+track 12: 1 ramps, no invisible walls
+track 13: 1 ramps, no invisible walls
+track 14: 5 ramps, no invisible walls
+track 15: 3 ramps, no invisible walls
+0/276 runs pushed by an invisible wall; 261 runs flew over the barrier

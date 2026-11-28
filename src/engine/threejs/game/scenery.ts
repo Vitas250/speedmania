@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { type SkyName, type Track, type TrackPoint } from "./track.ts";
 import { createGateKit, type GateKind } from "./gates.ts";
+import { VAULT, vaultSites } from "./structures.ts";
+import { gateSites } from "./gateShape.ts";
 import type { Quality } from "./storage.ts";
 import { createStands } from "./grandstands.ts";
 import { createClouds, type CloudLook } from "./clouds.ts";
@@ -195,28 +197,20 @@ export function createStadium(track: Track, quality: Quality, renderer: THREE.We
     feet(s, half + 2.2, 0, 1.3);
     return built;
   };
-  placeGate("start", track.startS + 7);
-  placeGate("finish", track.finishS + 2);
-  const arches = track.checkpoints.map((s) => placeGate("checkpoint", s));
+  const sites = gateSites(track);
+  placeGate("start", sites.start);
+  placeGate("finish", sites.finish);
+  const arches = sites.checkpoints.map((s) => placeGate("checkpoint", s));
   // Flocks of birds high over the course, by day and at sunset.
   const birds = createBirds(track, sky.fog, FOG_DENSITY);
   if (birds) group.add(birds);
 
   // Bold stadium arches vaulting over the course.
-  const vault = new THREE.TorusGeometry(74, 2.4, 10, 64, Math.PI);
-  const trim = new THREE.TorusGeometry(74, 0.5, 6, 64, Math.PI);
+  const vault = new THREE.TorusGeometry(VAULT.radius, VAULT.tube, 10, 64, Math.PI);
+  const trim = new THREE.TorusGeometry(VAULT.radius, 0.5, 6, 64, Math.PI);
   const vaultMaterial = new THREE.MeshStandardMaterial({ color: 0x1d3160, roughness: 0.55 });
   const trimMaterial = new THREE.MeshStandardMaterial({ color: EMERALD, emissive: EMERALD, emissiveIntensity: 0.9 });
-  // One near the start, one every 640 m, clear of the jumps, loops, wall rides and the tunnel, and one behind the finish.
-  const vaults = track.def.vaults ?? [track.finishS + 60];
-  if (!track.def.vaults) {
-    const { tunnel } = track.def;
-    for (let s = 210; s < track.finishS - 200; s += 640) {
-      if (track.ramps.some((ramp) => s > ramp.s0 - 60 && s < ramp.s1 + 160)) continue;
-      if ([-120, -60, 0, 60, 120].some((d) => track.special(s + d)) || (tunnel && s > tunnel.s0 - 30 && s < tunnel.s1 + 30)) continue;
-      vaults.push(s);
-    }
-  }
+  const vaults = vaultSites(track);
   for (const s of vaults) {
     const arch = new THREE.Group();
     arch.add(new THREE.Mesh(vault, vaultMaterial));
@@ -224,8 +218,8 @@ export function createStadium(track: Track, quality: Quality, renderer: THREE.We
     line.position.z = -2.6;
     arch.add(line);
     seat(arch, s);
-    arch.position.y = -2;
-    feet(s, 74, -1.3, 3);
+    arch.position.y = VAULT.y;
+    feet(s, VAULT.radius, -1.3, 3);
   }
   return { group, sky: createSky(sky), arches, crowd: stands.update, crowdQuality: stands.setQuality, clear };
 }

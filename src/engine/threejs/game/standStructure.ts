@@ -128,7 +128,7 @@ function terraceGeometry() {
 }
 
 /** The roof's size: deep over the terraces, thick, and half a metre longer than the stand at each end. */
-const ROOF_SIZE: V = [STAND_DEPTH + 3, 0.5, STAND.length + 1];
+export const ROOF_SIZE: V = [STAND_DEPTH + 3, 0.5, STAND.length + 1];
 
 /**
  * The flat roof, as it always stood, shaded as before in its vertex colours (its underside darker). Its texture

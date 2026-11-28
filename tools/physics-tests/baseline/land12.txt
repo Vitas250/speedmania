@@ -1,0 +1,1 @@
+SUMMARY 27 landings: 96 stalled steps, 0 rolled past 30°, 0 crashes over 100 km/h (worst 56), mean slowest 426 km/h

@@ -1,0 +1,49 @@
+track 1: 3 curves, all clean
+track 2: 3 curves, all clean
+track 3: 4 curves, all clean
+track 4: 6 curves
+  curve s750 R80 400km/h: hit at 398, lowest 368 rise0.00 tilt1 away1.8 spin7.2 SPIN7.2
+  curve s1110 R-80 400km/h: hit at 399, lowest 367 rise0.00 tilt1 away1.7 spin7.2 SPIN7.2
+  curve s2070 R-95 400km/h: hit at 399, lowest 381 rise0.00 tilt0 away11.1 spin5.5 SPIN5.5
+track 5: 4 curves
+  curve s2080 R100 400km/h: hit at 399, lowest 384 rise0.00 tilt0 away10.4 spin5.5 SPIN5.5
+track 6: 13 curves
+  curve s640 R50 400km/h: hit at 370, lowest 353 rise0.00 tilt0 away36.5 spin8.9 THROWN36m/s SPIN8.9
+  curve s684 R-50 400km/h: hit at 351, lowest 300 rise0.01 tilt0 away24.6 spin9.1 THROWN25m/s SPIN9.1
+  curve s772 R50 400km/h: hit at 394, lowest 337 rise0.01 tilt0 away11.2 spin9.9 SPIN9.9
+  curve s1666 R-55 400km/h: hit at 374, lowest 358 rise0.00 tilt0 away32.7 spin8.3 THROWN33m/s SPIN8.3
+  curve s1714 R55 400km/h: hit at 369, lowest 347 rise0.00 tilt0 away11.7 spin9.2 SPIN9.2
+  curve s1852 R55 400km/h: hit at 374, lowest 358 rise0.00 tilt0 away32.7 spin8.4 THROWN33m/s SPIN8.4
+  curve s1900 R-55 400km/h: hit at 369, lowest 347 rise0.00 tilt0 away11.7 spin9.2 SPIN9.2
+  curve s2208 R-100 400km/h: hit at 397, lowest 385 rise0.00 tilt0 away11.0 spin5.0 SPIN5.0
+  curve s2648 R45 400km/h: hit at 374, lowest 350 rise0.00 tilt0 away41.7 spin7.3 THROWN42m/s SPIN7.3
+  curve s2688 R-45 250km/h: hit at 241, lowest 222 rise0.01 tilt0 away15.5 spin4.4 THROWN15m/s SPIN4.4
+  curve s2688 R-45 400km/h: hit at 339, lowest 284 rise0.01 tilt0 away23.6 spin9.2 THROWN24m/s SPIN9.2
+  curve s2768 R45 400km/h: hit at 393, lowest 331 rise0.01 tilt0 away11.5 spin10.4 SPIN10.4
+track 7: 5 curves, all clean
+track 8: 5 curves, all clean
+track 9: 4 curves, all clean
+track 10: 7 curves
+  curve s820 R75 400km/h: hit at 399, lowest 358 rise0.00 tilt1 away9.3 spin8.0 SPIN8.0
+  curve s1340 R-170 400km/h: hit at 396, lowest 371 rise0.00 tilt0 away5.6 spin4.4 SPIN4.4
+  curve s1880 R140 400km/h: hit at 389, lowest 368 rise0.00 tilt0 away5.3 spin5.9 SPIN5.9
+  curve s2480 R-160 400km/h: hit at 396, lowest 391 rise0.00 tilt0 away19.1 spin1.0 THROWN19m/s
+track 11: 7 curves, all clean
+track 12: 3 curves, all clean
+track 13: 14 curves
+  curve s3100 R120 400km/h: hit at 399, lowest 394 rise0.00 tilt0 away13.4 spin2.8 THROWN13m/s
+  curve s3170 R-120 400km/h: hit at 396, lowest 387 rise0.00 tilt0 away13.2 spin3.3 THROWN13m/s
+  curve s3500 R-110 400km/h: hit at 398, lowest 395 rise0.00 tilt0 away13.2 spin1.6 THROWN13m/s
+  curve s3560 R110 400km/h: hit at 395, lowest 383 rise0.00 tilt0 away14.1 spin3.6 THROWN14m/s
+  curve s4160 R100 400km/h: hit at 397, lowest 388 rise0.00 tilt0 away7.3 spin4.6 SPIN4.6
+track 14: 6 curves
+  curve s2590 R-160 120km/h: hit at 110, lowest 110 rise0.46 tilt15 away0.0 spin1.2 LIFT0.46
+  curve s5260 R95 400km/h: hit at 397, lowest 386 rise0.00 tilt0 away8.8 spin4.9 SPIN4.9
+track 15: 9 curves
+  curve s560 R-70 400km/h: hit at 399, lowest 356 rise0.00 tilt1 away8.1 spin9.4 SPIN9.4
+  curve s820 R70 400km/h: hit at 399, lowest 355 rise0.00 tilt1 away8.1 spin8.1 SPIN8.1
+  curve s1310 R-75 400km/h: hit at 375, lowest 361 rise0.00 tilt0 away8.0 spin9.1 SPIN9.1
+  curve s1700 R50 400km/h: hit at 390, lowest 384 rise0.00 tilt0 away34.9 spin4.8 THROWN35m/s SPIN4.8
+  curve s1744 R-50 400km/h: hit at 369, lowest 311 rise0.01 tilt0 away19.6 spin8.7 THROWN20m/s SPIN8.7
+  curve s1832 R50 400km/h: hit at 390, lowest 379 rise0.00 tilt0 away6.8 spin4.9 SPIN4.9
+33/279 curve runs flagged

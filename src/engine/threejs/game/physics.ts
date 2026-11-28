@@ -57,6 +57,11 @@ export interface CarBody {
   against: boolean;
   /** It was touching a wall or a block at the end of the last step: staying against it is a scrape, not a fresh hit. */
   touching: boolean;
+  /**
+   * Its pose is the world's, not the unrolled course's: off the road beside a loop or under a wall ride, where the course laid
+   * out flat has no place for it (only with the trial Rapier physics; see rapier/mapping.ts).
+   */
+  free: boolean;
   /** Where its last wall hit is turning its nose. */
   turn: WallTurn;
   /** The face of the wall it touched on the last step, pointing back toward the road. */
@@ -93,6 +98,7 @@ export const createBody = (): CarBody => ({
   vy: 0,
   vz: 0,
   grounded: true,
+  free: false,
   s: 0,
   lat: 0,
   boost: 0,
@@ -108,6 +114,14 @@ export const createReport = (): StepReport => ({ speed: 0, rolling: 0, landed: f
 
 const frame: TrackPoint = { x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 };
 const probe: TrackPoint = { x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 };
+
+/**
+ * Whether the car is on the road: its middle between the walls, and on the road or over it. Not off on the grass beside it,
+ * nor under it where it is raised (a loop's, a wall ride's, the bridge's). Lines count, and pads and zones act, only here.
+ */
+export function onRoad(track: Track, body: CarBody) {
+  return !body.free && Math.abs(body.lat) <= track.half(body.s) && body.y - track.ground(body.s, body.lat) > -1;
+}
 
 /** Stands the car still on the centerline at distance s, facing down the road. */
 export function spawnBody(body: CarBody, track: Track, s: number) {
@@ -127,6 +141,7 @@ export function spawnBody(body: CarBody, track: Track, s: number) {
     vy: 0,
     vz: 0,
     grounded: true,
+    free: false,
     s,
     lat: 0,
     boost: 0,

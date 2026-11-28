@@ -1,0 +1,8 @@
+tyres over the top (car in by 0.92) 150 km/h: deepest a tyre sank into the top 0 cm
+tyres over the top (car in by 0.92) 327 km/h: deepest a tyre sank into the top 1 cm
+tyres over the top (car in by 0.75) 150 km/h: deepest a tyre sank into the top 0 cm
+tyres over the top (car in by 0.75) 327 km/h: deepest a tyre sank into the top 0 cm
+tyres over the top (car out by 0.75) 150 km/h: deepest a tyre sank into the top 0 cm
+tyres over the top (car out by 0.75) 327 km/h: deepest a tyre sank into the top 0 cm
+tyres over the top (car out by 0.92) 150 km/h: deepest a tyre sank into the top 0 cm
+tyres over the top (car out by 0.92) 327 km/h: deepest a tyre sank into the top 0 cm

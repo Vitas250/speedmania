@@ -10,10 +10,15 @@ import { createCarEnvironment } from "./environment.ts";
 import { createWheelGeometry } from "./wheel.ts";
 import { TURNTABLE_HEIGHT, createMenuStage } from "./menuStage.ts";
 import { frameMenu } from "./menuCamera.ts";
-import { STEP, TOP, createBody, spawnBody } from "./physics.ts";
+import { STEP, TOP, createBody, onRoad, spawnBody } from "./physics.ts";
 import { curveWallTest, findCurves, wallTest } from "./wallTest.ts";
 import { createDrive } from "./drive.ts";
+import { RAPIER_MODE } from "./rapier/mode.ts";
+import { createRapierDrive } from "./rapier/drive.ts";
 import { createContactShadows } from "./contactShadows.ts";
+import { createSkidMarks } from "./skidMarks.ts";
+import { CAR_HULL } from "./carShape.ts";
+import { underGate } from "./gateShape.ts";
 import { SHADOW_REACH, aimSun } from "./sunShadow.ts";
 import { FOG_DENSITY, SKIES, createStadium } from "./scenery.ts";
 import {
@@ -32,10 +37,10 @@ import { createReplayRecorder, placeGhost, reachFinish, showsRun } from "./ghost
 import { createRecordGhosts } from "./recordGhosts.ts";
 import { createRunWatcher } from "./watchRun.ts";
 import { createFollowCamera } from "./followCamera.ts";
-import { createFrame, createTrack, type TrackPoint } from "./track.ts";
+import { WALL, createFrame, createTrack, type TrackPoint } from "./track.ts";
 import { createTrackMeshes } from "./trackMeshes.ts";
 import { setCloudQuality } from "./clouds.ts";
-import { createGrassField } from "./grass.ts";
+import { GROUND_Y, createGrassField } from "./grass.ts";
 import { createRoadEnvironment } from "./roadEnvironment.ts";
 import { setStandEnvironment } from "./standMetal.ts";
 import { TRACKS, isUnlocked, trackDef } from "./tracks.ts";
@@ -138,6 +143,20 @@ const SUN_DISTANCE = 140;
 /** A server's countdown hits are scheduled this many seconds before its 3, so the first is on time however the frames fall. */
 const HITS_AHEAD = 0.25;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+/**
+ * Steering keys (and the touch buttons) are on or off: the steering they give swings toward full lock at `on` a second, so it
+ * takes a fifth of a second to get there, and back toward the middle (letting go, or swapping sides) at `back`, twice as
+ * fast. A gamepad's stick steers as far as it is pushed, at once.
+ */
+const KEY_STEER = { on: 5, back: 10, grass: 2 / 3 };
+/**
+ * Below this speed (m/s, 50 km/h) with the throttle and the brake both held, the brake wins and the throttle does nothing:
+ * stopped, the car reverses on S (Space only stops it). Faster, both work together (a drift's brake with the throttle on). With the throttle winning at a
+ * standstill instead, the car crept forward until the brake caught it, and hung at a crawl between the two.
+ */
+const BOTH_PEDALS = 14;
+/** How high the car stands, from the bottom of its wheels to its roll hoop (carShape.ts), for passing under the arches. */
+const CAR_TALL = Math.max(...CAR_HULL.map(([, y]) => y));
 
 /**
  * The other players whose ghosts are picked in each track's in-game records panel, by username: kept for this visit only,
@@ -268,6 +287,9 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
   ghost.group.traverse((object) => (object.castShadow = false));
   ghost.group.visible = false;
   scene.add(car.group, mirror.group, ghost.group);
+  // The tyres' marks where they slide (the trial Rapier physics knows each tyre's slide; the game's own physics leaves none).
+  const skidMarks = runtime.own(createSkidMarks());
+  scene.add(skidMarks.mesh);
   // The in-game records panel: other players' runs, fetched when picked or watched; their ghosts race with the player,
   // and a watched run drives the full car in its player's colours.
   const picked = createRecordGhosts(scene, wheelGeometry, environment.texture, hud, save, ghostPicks, () => selected, () => Boolean(multi.server));
@@ -285,8 +307,10 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
 
   // Simulation state
   // The car drives in fixed steps; `shown` is where a frame finds it between two of them.
+  // With the Rapier trial on (?physics=rapier), Rapier drives the car; otherwise the game's own physics, as always.
   const body = createBody(),
-    drive = createDrive(body),
+    rapierDrive = RAPIER_MODE ? createRapierDrive(body) : null,
+    drive = rapierDrive ?? createDrive(body),
     shown = drive.shown,
     recorder = createReplayRecorder();
   let mode: "menu" | "race" = "menu",
@@ -306,6 +330,8 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     thumpQuiet = 0,
     wheelSpin = 0,
     steerVisual = 0,
+    /** The steering the keys and touch buttons have swung to (see KEY_STEER). */
+    keySteer = 0,
     baseFov = 60,
     aspect = 1,
     viewWidth = 1280,
@@ -509,6 +535,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     release(stadium.sky);
     def = trackDef(selected);
     track = createTrack(def);
+    skidMarks.clear();
     stadium = createStadium(track, save.settings.quality, renderer);
     roadEnv.dispose();
     roadEnv = createRoadEnvironment(renderer, def.sky);
@@ -568,7 +595,8 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     upward = new THREE.Vector3(0, 1, 0);
   /** Puts an object posed on the unrolled course, its rotation already set, in its place on the road as built. */
   function standOnTrack(object: THREE.Object3D, x: number, y: number, z: number) {
-    if (!track.warped) object.position.set(x, y, z);
+    // A free car (off the road beside a loop or under a wall ride) is posed in the world as it is.
+    if (!track.warped || body.free) object.position.set(x, y, z);
     else {
       const s = track.lift(x, y, z, shown.s, object.position);
       if (track.special(s)) {
@@ -585,15 +613,18 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
   function placeCar() {
     car.group.rotation.set(-shown.pitch, shown.yaw, -shown.roll, "YXZ");
     standOnTrack(car.group, shown.x, shown.y, shown.z);
-    // The contact shadows lie on the road under the car, at the road's own angle there, whatever the car does in the air.
-    const ground = track.ground(shown.s, body.lat);
+    // The contact shadows lie on the road under the car, at the road's own angle there, whatever the car does in the air; under
+    // a car off the road (past its walls, or free beside a loop or under a wall ride: only on the trial Rapier physics), on the grass.
+    const offRoad = (lat: number, s: number) => Math.abs(lat) > track.half(s) + WALL;
+    const free = body.free || offRoad(body.lat, shown.s),
+      ground = free ? GROUND_Y : track.ground(shown.s, body.lat);
     track.at(shown.s, under);
     const tx = Math.sin(under.heading),
       tz = Math.cos(under.heading),
       fx = Math.sin(shown.yaw),
       fz = Math.cos(shown.yaw);
-    const pitch = Math.atan(under.slope * (fx * tx + fz * tz) + under.tanBank * (-fx * tz + fz * tx));
-    const roll = Math.atan(under.slope * (-fz * tx + fx * tz) + under.tanBank * (fz * tz + fx * tx));
+    const pitch = free ? 0 : Math.atan(under.slope * (fx * tx + fz * tz) + under.tanBank * (-fx * tz + fz * tx));
+    const roll = free ? 0 : Math.atan(under.slope * (-fz * tx + fx * tz) + under.tanBank * (fz * tz + fx * tx));
     contact.group.rotation.set(-pitch, shown.yaw, -roll, "YXZ");
     standOnTrack(contact.group, shown.x, ground, shown.z);
     // Each tire's patch: straight down from its wheel to the road, lying at the road's own angle at that spot.
@@ -603,7 +634,12 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
       const { x: ox, z: oz } = tire.userData.offset as THREE.Vector3;
       const wx = shown.x + ox * cos + oz * sin,
         wz = shown.z - ox * sin + oz * cos;
-      const hit = track.locate(wx, wz, shown.s);
+      const hit = free ? null : track.locate(wx, wz, shown.s);
+      if (!hit || offRoad(hit.lat, hit.s)) {
+        tire.rotation.set(0, shown.yaw, 0, "YXZ");
+        standOnTrack(tire, wx, GROUND_Y, wz);
+        continue;
+      }
       track.at(hit.s, under);
       // The rise of a ramp counts in the road's slope there.
       const climb = under.slope + (track.rampHeight(hit.s + 0.25) - track.rampHeight(hit.s - 0.25)) * 2;
@@ -620,6 +656,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
   function spawnAt(s: number) {
     spawnBody(body, track, s);
     drive.place();
+    skidMarks.lift();
     driveView.yaw = body.yaw;
     driveView.y = body.y;
     jolt = 0;
@@ -687,6 +724,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     spectating = false;
     showOwnCar(true);
     camera.up.set(0, 1, 0);
+    skidMarks.clear();
     spawnAt(track.startS);
     drive.reset();
     recorder.start(car.group);
@@ -975,7 +1013,11 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
   /** A step of the run took the car over its next line. The moment it crossed is worked out within the step, so it is the same at any frame rate. */
   function crossLines(from: number, start: number) {
     if (phase !== "running" || finishAt !== null) return;
-    const crossed = (line: number) => from < line && body.s >= line;
+    // Only on the road: driving past a line on the grass beside it, or under it, crosses nothing.
+    if (!onRoad(track, body)) return;
+    // And only through its arch: under the band, not flying over it or hitting it on the way.
+    const through = (line: number) => underGate(track.half(line), body.lat, body.y - track.ground(body.s, body.lat), CAR_TALL);
+    const crossed = (line: number) => from < line && body.s >= line && through(line);
     const crossTime = (line: number) => start + (STEP * (line - from)) / Math.max(body.s - from, 1e-6);
     const next = track.checkpoints[checkpoint];
     if (next !== undefined && crossed(next)) crossCheckpoint(checkpoint, crossTime(next));
@@ -985,6 +1027,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
   /** Drives the car through the frame, then lets the sounds and the wheels follow. */
   function step(dt: number, steer: number, accel: number, brake: number, pressed: boolean) {
     const report = drive.advance(dt, track, steer, accel, brake, pressed, crossLines);
+    if (rapierDrive) skidMarks.add(rapierDrive.takeSkids());
     if (report.turbo) audio.turbo(body.surge ? 2 : 1);
     // Landings and hits share one thump, at most one per impact: scraping on along a wall costs no speed, so plays nothing,
     // and a short pause keeps a hit and the landing that follows it from stacking up.
@@ -1004,6 +1047,8 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     steerVisual += (steer - steerVisual) * (1 - Math.exp(-12 * dt));
     car.roll(wheelSpin, report.rolling, steerVisual);
     placeCar();
+    // The tyres' marks run right up to the tyres as drawn.
+    skidMarks.tip(car.group);
     return report.speed;
   }
 
@@ -1031,7 +1076,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
       aimSun(sun, followed.position, sunRace);
       return;
     }
-    const ratio = followCamera(dt, driveView, shown.x, shown.y, shown.z, shown.yaw, speed, car.group, track.warped ? rideRoad : null);
+    const ratio = followCamera(dt, driveView, shown.x, shown.y, shown.z, shown.yaw, speed, car.group, track.warped && !body.free ? rideRoad : null);
     // A crash shakes the view and settles in under half a second.
     if (jolt > 0 && dt > 0) {
       camera.position.x += (Math.random() - 0.5) * jolt * 0.6;
@@ -1091,16 +1136,25 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     // While the records table is up it stays current, by the clock.
     if (!multi.server && hud.getSnapshot().records && performance.now() - boardAt >= BOARD_REFRESH_MS) loadBoard(true);
 
-    const axis = paused ? { x: 0, y: 0 } : input.axis();
-    let steer = paused ? 0 : clamp(axis.x + pad.steer + live.touch.steer, -1, 1),
-      accel = paused ? 0 : Math.max(axis.y > 0 ? 1 : 0, pad.accel, live.touch.accel),
-      brake = paused ? 0 : Math.max(axis.y < 0 ? 1 : 0, pad.brake, live.touch.brake);
+    const axis = paused ? { x: 0, y: 0 } : input.axis(),
+      keys = paused ? { throttle: 0, brake: 0 } : input.pedals();
+    const wanted = paused ? 0 : clamp(axis.x + live.touch.steer, -1, 1);
+    // On the grass the steering keys turn the wheels more slowly, `grass` as fast: full lock in 0.3 s.
+    const grass = body.grounded && !onRoad(track, body) ? KEY_STEER.grass : 1;
+    const swing = (wanted !== 0 && keySteer * wanted >= 0 ? KEY_STEER.on * grass : KEY_STEER.back) * dt;
+    keySteer = paused ? 0 : keySteer + clamp(wanted - keySteer, -swing, swing);
+    // The throttle and the brake work each on its own, held together too: the brake is one brake, on S, Down and Space alike.
+    let steer = paused ? 0 : clamp(keySteer + pad.steer, -1, 1),
+      accel = paused ? 0 : Math.max(keys.throttle, pad.accel, live.touch.accel),
+      brake = paused ? 0 : Math.max(keys.brake, pad.brake, live.touch.brake);
     // Read the pedal before the movement lock; engine audio remains muted until GO.
     const signedSpeed = body.vx * Math.sin(body.yaw) + body.vz * Math.cos(body.yaw);
     // Space only brakes: unlike S, it never reverses once the car has stopped. In the air it is the air brake at any speed.
     if (!paused && input.down.has("Space") && (signedSpeed > 0.5 || !body.grounded)) brake = 1;
-    // The air brake goes by the brake being down at all: a held throttle cancels S and Down on the ground, but not in the air.
-    const pressed = !paused && (brake > 0 || input.down.has("KeyS") || input.down.has("ArrowDown"));
+    // The air brake goes by the brake being down at all.
+    const pressed = !paused && brake > 0;
+    // Slow with both held, the brake wins (see BOTH_PEDALS).
+    if (accel > 0 && (brake > 0 || (!paused && input.down.has("Space"))) && signedSpeed < BOTH_PEDALS) accel = 0;
     const engineThrottle = Math.max(accel, signedSpeed < 0.5 ? brake : 0);
     if (phase === "countdown") {
       // Numbers, scheduled synth cues and groove share one clock on every restart.
@@ -1141,7 +1195,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     // The brake lights come on with the brake, and with the stop after the finish.
     livery.setBrake(phase !== "countdown" && (pressed || brake > 0), dt);
     // Engine-Off: the engine falls silent on the way in and fires again on the way out.
-    const cut = phase === "running" && track.onEngineOff(body.s);
+    const cut = phase === "running" && track.onEngineOff(body.s) && onRoad(track, body);
     if (cut !== engineOff) {
       engineOff = cut;
       audio.power(!cut);
@@ -1175,11 +1229,14 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     if (live.speed) live.speed.textContent = String(Math.round(kmh));
     if (phase === "countdown" || phase === "idle" || engineOff) audio.silenceEngine();
     else {
+      // Driven through a gearbox (Rapier), the sound changes gear with it, and the engine lets off through each change.
+      const gearbox = rapierDrive?.gearbox(track) ?? null;
       audio.engine(dt, {
         speed,
         boost: phase === "running" && body.boost > 0 ? (body.surge ? 2 : 1) : 0,
         normalTopSpeed: TOP,
-        throttle: phase === "finished" ? 0 : engineThrottle,
+        gear: gearbox?.gear,
+        throttle: phase === "finished" || gearbox?.shifting ? 0 : engineThrottle,
         grounded: body.grounded,
         idle: phase === "finished",
         cockpit: save.settings.camera === "cockpit",
@@ -1292,6 +1349,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     debug: {
       state: () => ({
         phase,
+        physics: rapierDrive?.rapierOn(track) ? "rapier" : "game",
         trackId: def.id,
         trackS: Math.round(body.s),
         speed: Math.round(Math.hypot(body.vx, body.vz)),

@@ -10,7 +10,8 @@ export function createAntialias(renderer: THREE.WebGLRenderer) {
   const target = new THREE.WebGLRenderTarget(1, 1, {
     samples: Math.min(4, renderer.capabilities.maxSamples),
     depthBuffer: true,
-    stencilBuffer: false,
+    // The tyres' marks need it, as on the canvas (see skidMarks.ts).
+    stencilBuffer: true,
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,
     generateMipmaps: false,

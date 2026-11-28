@@ -1,0 +1,16 @@
+track 1: 3 curves, all clean
+track 2: 3 curves, all clean
+track 3: 4 curves, all clean
+track 4: 6 curves, all clean
+track 5: 4 curves, all clean
+track 6: 13 curves, all clean
+track 7: 5 curves, all clean
+track 8: 5 curves, all clean
+track 9: 4 curves, all clean
+track 10: 7 curves, all clean
+track 11: 7 curves, all clean
+track 12: 3 curves, all clean
+track 13: 14 curves, all clean
+track 14: 6 curves, all clean
+track 15: 9 curves, all clean
+0/372 runs flagged

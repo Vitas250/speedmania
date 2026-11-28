@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { DECK, SKIRT, WALL, type SkyName, type Track } from "./track.ts";
+import { WALL, sideFoot, type SkyName, type Track } from "./track.ts";
 import { gridSweep, type Strip } from "./roadSweep.ts";
 import { reflective } from "./asphalt.ts";
 
@@ -45,9 +45,8 @@ const CAP_OUTLINE: Array<[number, number]> = [
  * One material for each part, and one continuous sweep each, so every curve and join is seamless.
  */
 export function createBorders(track: Track, envMap: THREE.Texture) {
-  const { bridge } = track.def;
   const spans = [{ s0: 0, s1: track.roadEnd }];
-  const under = (s: number) => (track.special(s) || (bridge && s >= bridge.s0 && s <= bridge.s1) ? -DECK : -SKIRT);
+  const under = (s: number) => sideFoot(track, s);
   /** Each side's strips from one outline of [distance out from the wall face, height]; the right side runs it the other way round. */
   const sides = (s: number, outline: Strip): Strip[] => {
     const W = track.half(s);

@@ -1,0 +1,4 @@
+settled at lat-8.35 above0.04 roll0
+t0.00 s1299.9 lat-8.35 1kmh above0.04 vOff-0.05 roll0.0 pitch0.0 oooo WALL touch
+t5.00 s1395.9 lat-8.36 139kmh above0.04 vOff-0.15 roll-0.0 pitch-0.1 oooo WALL touch
+off-the-road speed reversals >1m/s: 0, highest above road 0.05
