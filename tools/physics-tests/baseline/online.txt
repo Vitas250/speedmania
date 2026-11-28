@@ -18,7 +18,7 @@ track 10:
   (noGrip s1480 grassL: 32.1→40.6)
   (noGrip s1480 grassR: 30.9→36.1)
   (noGrip s2010 road: 33.6→39.9)
-  (noGrip s2010 grassL: 31.7→34.7)
+  (noGrip s2010 grassL: 31.7→28.5)
   (noGrip s2010 grassR: 32.8→41.2)
   (noGrip s2660 road: 31.6→38.1)
   (noGrip s2660 grassL: 32.2→40.1)

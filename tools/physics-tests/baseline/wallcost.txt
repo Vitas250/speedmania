@@ -1,0 +1,10 @@
+glancing hits: 3° at 300: -3 km/h (1.0%); 3° at 480: -15 km/h (3.0%); 6° at 300: -22 km/h (7.3%); 6° at 480: -33 km/h (6.8%); 10° at 300: -46 km/h (15.0%); 10° at 480: -81 km/h (16.9%); 15° at 300: -80 km/h (26.2%); 15° at 480: -117 km/h (24.3%); 25° at 300: -152 km/h (49.4%); 25° at 480: -239 km/h (49.6%)
+track 14 bend at s4560 (-16° over 60 m) from 330 km/h: wall 2.250 s exit 179 km/h touching 1.33 s (124 km/h lost a second touching) | clean 1.567 s exit 366 km/h touching 0.00 s | ride 2.050 s exit 187 km/h touching 1.95 s (74 km/h lost a second touching)
+track 14 bend at s4560 (-16° over 60 m) from 430 km/h: wall 1.717 s exit 224 km/h touching 0.98 s (216 km/h lost a second touching) | clean 1.250 s exit 449 km/h touching 0.00 s | ride 1.233 s exit 442 km/h touching 0.02 s
+track 2 bend at s900 (-8° over 60 m) from 330 km/h: wall 1.800 s exit 203 km/h touching 0.52 s (298 km/h lost a second touching) | clean 1.567 s exit 365 km/h touching 0.00 s | ride 2.000 s exit 208 km/h touching 1.95 s (63 km/h lost a second touching)
+track 2 bend at s900 (-8° over 60 m) from 430 km/h: wall 1.417 s exit 254 km/h touching 0.30 s (647 km/h lost a second touching) | clean 1.250 s exit 449 km/h touching 0.00 s | ride 1.367 s exit 339 km/h touching 1.32 s (69 km/h lost a second touching)
+track 11 bend at s2300 (0° over 60 m) from 330 km/h: wall 1.567 s exit 366 km/h touching 0.00 s | clean 1.400 s exit 412 km/h touching 0.00 s | ride 1.567 s exit 366 km/h touching 0.00 s
+track 11 bend at s2300 (0° over 60 m) from 430 km/h: wall 1.233 s exit 450 km/h touching 0.00 s | clean 1.150 s exit 495 km/h touching 0.00 s | ride 1.233 s exit 450 km/h touching 0.00 s
+track 6 bend at s1200 (22° over 60 m) from 330 km/h: wall 2.083 s exit 241 km/h touching 0.85 s (146 km/h lost a second touching) | clean 1.550 s exit 368 km/h touching 0.00 s | ride 1.683 s exit 253 km/h touching 0.62 s (166 km/h lost a second touching)
+track 6 bend at s1200 (22° over 60 m) from 430 km/h: wall 1.617 s exit 291 km/h touching 0.08 s | clean 1.233 s exit 452 km/h touching 0.00 s | ride 1.217 s exit 450 km/h touching 0.00 s
+0/8 bends where riding the wall is faster than driving it clean

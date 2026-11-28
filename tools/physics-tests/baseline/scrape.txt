@@ -1,3 +1,3 @@
-track 1: 150/0.2/1: mean 195 end 190 touch 49%; 300/0.2/1: mean 342 end 331 touch 60%
-track 5: 150/0.2/-1: mean 183 end 177 touch 47%; 300/0.2/1: mean 302 end 284 touch 38%; 300/0.2/-1: mean 301 end 281 touch 39%
-track 15: 150/0.2/1: mean 146 end 77 touch 60%; 150/0.2/-1: mean 150 end 82 touch 61%; 300/0.05/1: mean 253 end 244 touch 36%; 300/0.05/-1: mean 273 end 292 touch 21%; 300/0.2/1: mean 210 end 153 touch 68%; 300/0.2/-1: mean 273 end 253 touch 46%; 150/0.2/-1: mean 182 end 182 touch 54%; 300/0.2/-1: mean 301 end 296 touch 63%
+track 1: 150/0.2/1: mean 160 end 121 touch 49%; 300/0.2/1: mean 285 end 222 touch 60%
+track 5: 150/0.2/-1: mean 157 end 124 touch 47%; 300/0.2/-1: mean 257 end 212 touch 26%; 300/0.2/1: mean 281 end 217 touch 38%; 300/0.2/-1: mean 277 end 208 touch 39%
+track 15: 150/0.2/1: mean 125 end 66 touch 60%; 150/0.2/-1: mean 126 end 66 touch 61%; 300/0.05/1: mean 223 end 171 touch 45%; 300/0.05/-1: mean 253 end 249 touch 24%; 300/0.2/1: mean 165 end 49 touch 37%; 300/0.2/-1: mean 260 end 206 touch 46%; 150/0.05/1: mean 170 end 121 touch 21%; 150/0.2/-1: mean 153 end 128 touch 54%; 300/0.2/-1: mean 256 end 205 touch 63%

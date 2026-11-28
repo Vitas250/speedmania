@@ -7,19 +7,19 @@ track 6: 30 landings, all clean
 track 7: 30 landings, all clean
 track 8: 30 landings, all clean
 track 9: 30 landings
-  curve tail 0km/h: settled 0.8s after landing, ends on wheels JITTER0.65
+  curve tail 0km/h: settled 0.8s after landing, ends on wheels JITTER0.58
   grass tail 50km/h: settled 0.5s after landing, ends on wheels JITTER0.97
 track 10: 30 landings
   grass tail 50km/h: settled 0.5s after landing, ends on wheels JITTER0.97
 track 11: 30 landings
-  curve nose 0km/h: settled 0.9s after landing, ends on wheels JITTER0.52
+  curve nose 0km/h: settled 0.9s after landing, ends on wheels JITTER0.50
   grass tail 50km/h: settled 0.5s after landing, ends on wheels JITTER0.97
 track 12: 30 landings
   grass tail 50km/h: settled 0.5s after landing, ends on wheels JITTER0.97
 track 13: 30 landings, all clean
 track 14: 30 landings
-  curve tail 0km/h: settled 0.8s after landing, ends on wheels JITTER0.35
+  curve tail 0km/h: settled 0.8s after landing, ends on wheels JITTER0.34
   grass tail 50km/h: settled 0.5s after landing, ends on wheels JITTER1.01
 track 15: 30 landings
-  curve nose 0km/h: settled 0.9s after landing, ends on wheels JITTER0.97
+  curve nose 0km/h: settled 0.9s after landing, ends on wheels JITTER0.81
 9/450 landings flagged

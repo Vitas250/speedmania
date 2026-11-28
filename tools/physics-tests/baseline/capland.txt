@@ -1,26 +1,26 @@
-side1 off-1.2 250km/h vy-4: flung≤1.2m pitch≤14 roll≤180 spin≤437 end lat14.5 ROLL180 SPIN437°/s
+side1 off-1.2 250km/h vy-4: flung≤1.2m pitch≤20 roll≤180 spin≤388 end lat14.5 ROLL180
 side1 off-1.2 250km/h vy-10: flung≤1.2m pitch≤3 roll≤36 spin≤449 end lat8.4 SPIN449°/s
 side1 off-1.2 434km/h vy-4: flung≤1.1m pitch≤4 roll≤33 spin≤400 end lat8.4 SPIN400°/s
 side1 off-1.2 434km/h vy-10: flung≤1.2m pitch≤3 roll≤33 spin≤459 end lat8.4 SPIN459°/s
 side1 off-0.6 250km/h vy-4: flung≤1.1m pitch≤3 roll≤65 spin≤441 end lat10.0 ROLL65 SPIN441°/s
-side1 off-0.6 250km/h vy-10: flung≤1.2m pitch≤4 roll≤43 spin≤468 end lat-7.6 SPIN468°/s
-side1 off-0.6 434km/h vy-4: flung≤1.1m pitch≤3 roll≤48 spin≤418 end lat9.5 SPIN418°/s
-side1 off-0.6 434km/h vy-10: flung≤1.2m pitch≤7 roll≤44 spin≤467 end lat8.4 SPIN467°/s
+side1 off-0.6 250km/h vy-10: flung≤1.2m pitch≤4 roll≤43 spin≤468 end lat-8.2 SPIN468°/s
+side1 off-0.6 434km/h vy-4: flung≤1.1m pitch≤3 roll≤47 spin≤418 end lat9.7 SPIN418°/s
+side1 off-0.6 434km/h vy-10: flung≤1.2m pitch≤7 roll≤44 spin≤466 end lat8.2 SPIN466°/s
 side1 off0 250km/h vy-4: flung≤1.1m pitch≤60 roll≤110 spin≤238 end lat12.5 PITCH60 ROLL110
-side1 off0.6 250km/h vy-4: flung≤1.1m pitch≤7 roll≤180 spin≤476 end lat14.4 ROLL180 SPIN476°/s
-side1 off0.6 250km/h vy-10: flung≤5.2m pitch≤26 roll≤178 spin≤559 end lat14.6 FLUNG5.2m ROLL178 SPIN559°/s
-side1 off0.6 434km/h vy-4: flung≤11.1m pitch≤68 roll≤178 spin≤854 end lat36.2 FLUNG11.1m PITCH68 ROLL178 SPIN854°/s
-side1 off0.6 434km/h vy-10: flung≤3.8m pitch≤55 roll≤180 spin≤1187 end lat39.5 FLUNG3.8m PITCH55 ROLL180 SPIN1187°/s
-side-1 off-1.2 250km/h vy-4: flung≤1.2m pitch≤7 roll≤179 spin≤420 end lat-11.8 ROLL179 SPIN420°/s
-side-1 off-1.2 250km/h vy-10: flung≤1.2m pitch≤3 roll≤35 spin≤449 end lat-7.1 SPIN449°/s
-side-1 off-1.2 434km/h vy-4: flung≤1.1m pitch≤3 roll≤40 spin≤401 end lat-10.1 SPIN401°/s
+side1 off0.6 250km/h vy-4: flung≤2.2m pitch≤89 roll≤180 spin≤821 end lat15.1 PITCH89 ROLL180 SPIN821°/s
+side1 off0.6 250km/h vy-10: flung≤1.4m pitch≤43 roll≤180 spin≤507 end lat16.1 ROLL180 SPIN507°/s
+side1 off0.6 434km/h vy-4: flung≤9.8m pitch≤34 roll≤180 spin≤851 end lat36.1 FLUNG9.8m ROLL180 SPIN851°/s
+side1 off0.6 434km/h vy-10: flung≤1.2m pitch≤47 roll≤178 spin≤1491 end lat56.3 PITCH47 ROLL178 SPIN1491°/s
+side-1 off-1.2 250km/h vy-4: flung≤1.2m pitch≤28 roll≤180 spin≤420 end lat-12.1 ROLL180 SPIN420°/s
+side-1 off-1.2 250km/h vy-10: flung≤1.2m pitch≤3 roll≤35 spin≤449 end lat-7.6 SPIN449°/s
+side-1 off-1.2 434km/h vy-4: flung≤1.1m pitch≤3 roll≤40 spin≤401 end lat-10.0 SPIN401°/s
 side-1 off-1.2 434km/h vy-10: flung≤1.2m pitch≤2 roll≤39 spin≤459 end lat-10.1 SPIN459°/s
-side-1 off-0.6 250km/h vy-4: flung≤1.1m pitch≤6 roll≤60 spin≤441 end lat8.4 ROLL60 SPIN441°/s
+side-1 off-0.6 250km/h vy-4: flung≤1.1m pitch≤6 roll≤60 spin≤441 end lat8.3 ROLL60 SPIN441°/s
 side-1 off-0.6 250km/h vy-10: flung≤1.2m pitch≤5 roll≤44 spin≤468 end lat8.4 SPIN468°/s
-side-1 off-0.6 434km/h vy-4: flung≤1.1m pitch≤3 roll≤45 spin≤418 end lat-10.1 SPIN418°/s
+side-1 off-0.6 434km/h vy-4: flung≤1.1m pitch≤3 roll≤45 spin≤418 end lat-10.2 SPIN418°/s
 side-1 off-0.6 434km/h vy-10: flung≤1.2m pitch≤6 roll≤43 spin≤461 end lat8.4 SPIN461°/s
 side-1 off0.6 250km/h vy-4: flung≤1.1m pitch≤3 roll≤94 spin≤441 end lat-10.3 ROLL94 SPIN441°/s
-side-1 off0.6 250km/h vy-10: flung≤1.7m pitch≤85 roll≤180 spin≤683 end lat-14.3 PITCH85 ROLL180 SPIN683°/s
-side-1 off0.6 434km/h vy-4: flung≤1.1m pitch≤32 roll≤180 spin≤451 end lat-9.2 ROLL180 SPIN451°/s
-side-1 off0.6 434km/h vy-10: flung≤1.2m pitch≤14 roll≤180 spin≤524 end lat-11.6 ROLL180 SPIN524°/s
+side-1 off0.6 250km/h vy-10: flung≤1.2m pitch≤25 roll≤179 spin≤518 end lat-11.6 ROLL179 SPIN518°/s
+side-1 off0.6 434km/h vy-4: flung≤1.1m pitch≤10 roll≤177 spin≤475 end lat-11.6 ROLL177 SPIN475°/s
+side-1 off0.6 434km/h vy-10: flung≤1.2m pitch≤61 roll≤180 spin≤799 end lat-13.1 PITCH61 ROLL180 SPIN799°/s
 25/32 landings on the wall top flagged
