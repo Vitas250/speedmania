@@ -14,7 +14,7 @@ import { STEP, TOP, createBody, onRoad, spawnBody } from "./physics.ts";
 import { createRapierDrive } from "./rapier/drive.ts";
 import { createContactShadows } from "./contactShadows.ts";
 import { createSkidMarks } from "./skidMarks.ts";
-import { CAR_HULL } from "./carShape.ts";
+import { CAR_HULL, CAR_NOSE, CAR_TAIL } from "./carShape.ts";
 import { underGate } from "./gateShape.ts";
 import { SHADOW_REACH, aimSun } from "./sunShadow.ts";
 import { FOG_DENSITY, SKIES, createStadium } from "./scenery.ts";
@@ -316,6 +316,9 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     shownCount: string | null = null,
     goTimer = 0,
     checkpoint = 0,
+    /** The checkpoints passed this run, by index, in any order; and the one passed last, where a respawn puts the car. */
+    passed = new Set<number>(),
+    lastPassed = -1,
     finishAt: number | null = null,
     runSplits: number[] = [],
     splitTimer = 0,
@@ -466,6 +469,8 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     camera.up.set(0, 1, 0);
     phase = "idle";
     checkpoint = 0;
+    passed = new Set();
+    lastPassed = -1;
     runSplits = [];
     engineOff = false;
     ghost.group.visible = false;
@@ -737,6 +742,8 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     shownCount = goAt === undefined ? "3" : null;
     goTimer = 0;
     checkpoint = 0;
+    passed = new Set();
+    lastPassed = -1;
     finishAt = null;
     runSplits = [];
     splitTimer = 0;
@@ -855,7 +862,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
   function respawn() {
     // Not once the car has crossed the finish line: the run is over, a moment before the clock shows it.
     if (phase !== "running" || finishAt !== null) return;
-    spawnAt(checkpoint > 0 ? track.checkpoints[checkpoint - 1] : track.startS);
+    spawnAt(lastPassed >= 0 ? track.checkpoints[lastPassed] : track.startS);
     audio.respawn();
   }
 
@@ -927,13 +934,18 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     setSettings({ camera: CAMERAS[(CAMERAS.indexOf(save.settings.camera) + 1) % CAMERAS.length] });
   }
 
+  /** The car went through checkpoint `index` at `at` seconds: each counts once, in whatever order they are passed. */
   function crossCheckpoint(index: number, at: number) {
+    if (passed.has(index)) return;
     const ms = Math.round(at * 1000);
+    passed.add(index);
+    lastPassed = index;
     runSplits = [...runSplits, ms];
-    checkpoint = index + 1;
+    checkpoint = passed.size;
     stadium.arches[index].setPassed(true);
     audio.play("checkpoint");
-    const reference = record().best?.splits[index];
+    // Against the best run's split for as many checkpoints passed.
+    const reference = record().best?.splits[checkpoint - 1];
     const delta = reference === undefined ? null : ms - reference;
     splitTimer = 2.6;
     hud.update({
@@ -1005,18 +1017,40 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     };
   }
 
-  /** A step of the run took the car over its next line. The moment it crossed is worked out within the step, so it is the same at any frame rate. */
+  const lineFrame: TrackPoint = { x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 };
+  /**
+   * A step of the run took the car into a checkpoint's or the finish's arch: the car's leading end (its nose, or its tail
+   * reversing) reached the middle of the arch, from either side. The checkpoints count in any order; the finish once all are
+   * passed. The moment is worked out within the step, so it is the same at any frame rate.
+   */
   function crossLines(from: number, start: number) {
     if (phase !== "running" || finishAt !== null) return;
     // Only on the road: driving past a line on the grass beside it, or under it, crosses nothing.
     if (!onRoad(track, body)) return;
     // And only through its arch: under the band, not flying over it or hitting it on the way.
     const through = (line: number) => underGate(track.half(line), body.lat, body.y - track.ground(body.s, body.lat), CAR_TALL);
-    const crossed = (line: number) => from < line && body.s >= line && through(line);
-    const crossTime = (line: number) => start + (STEP * (line - from)) / Math.max(body.s - from, 1e-6);
-    const next = track.checkpoints[checkpoint];
-    if (next !== undefined && crossed(next)) crossCheckpoint(checkpoint, crossTime(next));
-    if (checkpoint === track.checkpoints.length && crossed(track.finishS)) finishAt = crossTime(track.finishS);
+    // The car's ends along the road, ahead of and behind its middle: its nose and tail as it faces the road here.
+    const along = Math.cos(body.yaw - track.at(body.s, lineFrame).heading),
+      ahead = Math.max(CAR_NOSE * along, CAR_TAIL * along),
+      behind = Math.min(CAR_NOSE * along, CAR_TAIL * along);
+    /** When in the step the car's leading end reached the line, or null if it did not. */
+    const reached = (line: number) => {
+      if (!through(line)) return null;
+      const moved = body.s - from;
+      // Coming up the road: its front end; coming back down it: its back end.
+      if (from + ahead < line && body.s + ahead >= line) return start + (STEP * (line - from - ahead)) / Math.max(moved, 1e-6);
+      if (from + behind > line && body.s + behind <= line) return start + (STEP * (line - from - behind)) / Math.min(moved, -1e-6);
+      return null;
+    };
+    track.checkpoints.forEach((line, index) => {
+      if (passed.has(index)) return;
+      const at = reached(line);
+      if (at !== null) crossCheckpoint(index, at);
+    });
+    if (checkpoint === track.checkpoints.length) {
+      const at = reached(track.finishS);
+      if (at !== null) finishAt = at;
+    }
   }
 
   /** Drives the car through the frame, then lets the sounds and the wheels follow. */
@@ -1345,6 +1379,8 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
       state: () => ({
         phase,
         physicsReady: drive.ready(),
+        checkpointsPassed: [...passed],
+        finished: finishAt !== null,
         trackId: def.id,
         trackS: Math.round(body.s),
         speed: Math.round(Math.hypot(body.vx, body.vz)),
@@ -1392,7 +1428,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
       },
       finishNow() {
         if (phase !== "running") return;
-        while (checkpoint < track.checkpoints.length) crossCheckpoint(checkpoint, time);
+        track.checkpoints.forEach((_, index) => crossCheckpoint(index, time));
         time = Math.max(time, minValidMs() / 1000 + 9);
         finishRun(time);
       },
