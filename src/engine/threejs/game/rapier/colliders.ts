@@ -2,7 +2,7 @@ import type { BufferGeometry } from "three";
 import { CAP_TOP } from "../borders.ts";
 import { GROUND_Y } from "../grass.ts";
 import { gridSweep } from "../roadSweep.ts";
-import { DECK, SKIRT, WALL, type Track } from "../track.ts";
+import { WALL, sideFoot, type Track } from "../track.ts";
 
 /**
  * A triangle mesh for a Rapier collider: its corners and the corner numbers of each triangle; `drivable` when wheels stand on
@@ -104,13 +104,9 @@ export function trackMeshes(track: Track): Mesh[] {
   return meshes;
 }
 
-/**
- * How far under the road a side wall's outside comes down at s: on raised road (a loop, a wall ride, the bridge) to the deck's
- * underside, open beneath; elsewhere its skirt goes on down into the ground.
- */
+/** How far under the road a side wall's outside comes down at s: as drawn (track.ts sideFoot). */
 export function wallFoot(track: Track, s: number) {
-  const bridge = track.def.bridge;
-  return track.special(s) || (bridge !== undefined && s >= bridge.s0 && s <= bridge.s1) ? -DECK : -SKIRT;
+  return sideFoot(track, s);
 }
 
 /** The grass all around the track: its top is the grass the player sees. */

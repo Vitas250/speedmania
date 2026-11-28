@@ -1,14 +1,14 @@
 import type RAPIER_NS from "@dimforge/rapier3d-deterministic-compat";
-import type { Collider, ColliderDesc, DynamicRayCastVehicleController, RigidBody, World } from "@dimforge/rapier3d-deterministic-compat";
+import type { Collider, ColliderDesc, DynamicRayCastVehicleController, RigidBody, Shape, World } from "@dimforge/rapier3d-deterministic-compat";
 import * as THREE from "three";
 import { GRAVITY, STEP, onRoad, type CarBody, type StepReport } from "../physics.ts";
 import { FIRST_SHIFT_SECONDS, GEAR_STARTS_KMH, SHIFT_SECONDS } from "../gearbox.ts";
 import type { Track } from "../track.ts";
 import { GRASS_TOP, trackMeshes } from "./colliders.ts";
 import { scenerySolids } from "./scenery.ts";
-import { CAR_FLOOR, CAR_HULL, FLOOR_HALF } from "../carShape.ts";
+import { CAR_FLOOR, CAR_HULL, CAR_WHEELS, FLOOR_HALF } from "../carShape.ts";
 import { build, buildTurn, unroll, unrollTurn, type Unrolled } from "./mapping.ts";
-import { DRAG as WALL_DRAG, pushOffWalls, type WallContact } from "./walls.ts";
+import { DRAG as WALL_DRAG, pushOffWalls, roadUp, type WallContact } from "./walls.ts";
 
 type Rapier = typeof RAPIER_NS;
 
@@ -76,6 +76,7 @@ const GROUPS = {
   road: group(ROAD, BODY),
   wall: group(WALL, BODY),
   body: group(BODY, ROAD | WALL),
+  tyre: group(BODY, ROAD),
 };
 /**
  * A box sliding fast over the road's triangles (bottoming out on a landing, a nose-first touchdown) was held back at every seam
@@ -100,6 +101,52 @@ function bodyShape() {
   const widest = Math.max(...CAR_HULL.map(([x]) => Math.abs(x))),
     squeeze = (widest - BODY_SHAPE.narrower) / widest;
   return new Float32Array(CAR_HULL.flatMap(([x, y, z]) => [x * squeeze, y - RIDE, z]));
+}
+/**
+ * The tyres as drawn, each a solid the shape of its tyre. The wheels' rays carry the car on its treads, but a ray is a line
+ * down the middle of its tyre: a car leaning over, or lying on its side, sank its tyres' edges into the grass up to their hubs,
+ * and the springs, reaching the ground again, threw it up. Level on its wheels, each tyre's bottom is cut off level with the
+ * floor's underside (CAR_FLOOR.low), so the springs carry the car and it meets the road with its tyres only where it bottoms
+ * out on its floor too. Leaning over from `flat` to `over` (its roll, against the road's up, or the ground's off the road), the
+ * cut eases away to none in `levels` steps, so its tyres stand on their edges and sides as a real car's do. They meet the road
+ * and the grass only (walls.ts handles the walls).
+ */
+const TYRE = { flat: (12 * Math.PI) / 180, over: (35 * Math.PI) / 180, levels: 34 };
+function tyreShape(wheel: (typeof CAR_WHEELS)[number], side: number, cut: number) {
+  const points: number[] = [],
+    r = wheel.radius - EDGE,
+    out = wheel.half - EDGE;
+  for (const across of [-out, out])
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      points.push(side * wheel.track + across, Math.max(cut + EDGE, wheel.radius + r * Math.cos(a)) - RIDE, wheel.z + r * Math.sin(a));
+    }
+  return new Float32Array(points);
+}
+const tyreUp = new THREE.Vector3(),
+  tyreSide = new THREE.Vector3(),
+  tyreQuat = new THREE.Quaternion();
+/**
+ * Each tyre's cut for how far the car leans over (see TYRE): against the road's up on the road, the ground's off it. And how far
+ * a tyre standing on its edge holds the middle of its tread (where its ray reaches down) off the ground, a share of its half
+ * width (`edge`): its spring is set that much longer (levelSuspension), so a car leaning on its tyres' edges still stands on its
+ * springs and drives, rather than lying on its tyres with its rays short of the ground.
+ */
+function cutTyres(w: CarWorld, body: CarBody) {
+  const r = w.chassis.rotation();
+  tyreQuat.set(r.x, r.y, r.z, r.w);
+  if (onRoad(w.track, body)) roadUp(w.track, body.s, body.lat, tyreUp);
+  else tyreUp.set(0, 1, 0);
+  const upright = tyreSide.set(0, 1, 0).applyQuaternion(tyreQuat).dot(tyreUp),
+    roll = upright <= 0 ? Math.PI / 2 : Math.asin(Math.min(1, Math.abs(tyreSide.set(1, 0, 0).applyQuaternion(tyreQuat).dot(tyreUp)))),
+    lean = Math.min(1, Math.max(0, (roll - TYRE.flat) / (TYRE.over - TYRE.flat))),
+    level = Math.round((1 - lean) * TYRE.levels);
+  w.edge = lean * Math.sin(roll);
+  for (const tyre of w.tyres)
+    if (tyre.level !== level) {
+      tyre.collider.setShape(tyre.shapes[level]);
+      tyre.level = level;
+    }
 }
 /** The floor's bottom and top above the bottom of the wheels: up to the outline's lowest point. */
 const FLOOR_LOW = CAR_FLOOR.low,
@@ -355,6 +402,13 @@ export interface Skid {
 }
 
 /** A track's Rapier world: the track's solid shapes, the grass and the car. */
+/** A tyre's solid, its shapes from no cut to the floor's, and the one it has (see TYRE). */
+interface Tyre {
+  collider: Collider;
+  shapes: Shape[];
+  level: number;
+}
+
 export interface CarWorld {
   world: World;
   chassis: RigidBody;
@@ -362,6 +416,9 @@ export interface CarWorld {
   track: Track;
   /** The car's body, and its turning inertia about its own axes. */
   shell: Collider;
+  tyres: Tyre[];
+  /** How far a tyre on its edge holds its tread's middle up, a share of its half width (see cutTyres). */
+  edge: number;
   inertia: { x: number; y: number; z: number };
   /** The side walls' push on the car in its last step (see walls.ts). */
   wall: WallContact;
@@ -484,6 +541,22 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
       .setCollisionGroups(GROUPS.body),
     chassis,
   );
+  // The tyres (see TYRE): each with its shape at every cut, from none to the floor's.
+  const tyres: Tyre[] = [];
+  for (const wheel of CAR_WHEELS)
+    for (const side of [-1, 1]) {
+      const shapes = Array.from({ length: TYRE.levels + 1 }, (_, k) => new R.RoundConvexPolyhedron(tyreShape(wheel, side, (FLOOR_LOW * k) / TYRE.levels), undefined, EDGE));
+      const collider = world.createCollider(
+        R.ColliderDesc.roundConvexHull(tyreShape(wheel, side, FLOOR_LOW), EDGE)!
+          .setDensity(0)
+          .setFriction(BODY_SHAPE.friction)
+          .setFrictionCombineRule(R.CoefficientCombineRule.Min)
+          .setRestitution(0.05)
+          .setCollisionGroups(GROUPS.tyre),
+        chassis,
+      );
+      tyres.push({ collider, shapes, level: TYRE.levels });
+    }
   const vehicle = world.createVehicleController(chassis);
   vehicle.indexUpAxis = 1;
   vehicle.setIndexForwardAxis = 2;
@@ -507,8 +580,10 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
     vehicle,
     track,
     shell,
+    tyres,
+    edge: 0,
     inertia,
-    wall: { touching: false, onTop: false, push: new THREE.Vector3() },
+    wall: { touching: false, onTop: false, push: new THREE.Vector3(), tread: 0, treadUp: new THREE.Vector3() },
     trim: 0,
     steered: 1,
     drift: 0,
@@ -641,6 +716,32 @@ function shiftGears(w: CarWorld, kmh: number) {
 }
 
 /** The engine's drive at full throttle at a speed (m/s), as acceleration (see ENGINE). */
+const topUp = new THREE.Vector3(),
+  topWay = new THREE.Vector3(),
+  topQuat = new THREE.Quaternion();
+/**
+ * A car off its wheels' rays with its tyres on a wall's top (see walls.ts TREAD) drives along it, as on the road: the engine
+ * and the brakes, as much as the tyres' grip on the top (GRIP times how hard it presses them) can put down, along its nose
+ * over the top. A car resting with its tyres on a barrier drives off it.
+ */
+function driveOnTop(w: CarWorld, accel: number, brake: number, speedBefore: number, dt: number) {
+  const { chassis } = w;
+  if (w.wall.tread <= 0) return;
+  topUp.copy(w.wall.treadUp).normalize();
+  const r = chassis.rotation();
+  topWay.set(0, 0, 1).applyQuaternion(topQuat.set(r.x, r.y, r.z, r.w)).addScaledVector(topUp, -topWay.dot(topUp));
+  const level = topWay.length();
+  if (level < 0.3) return;
+  topWay.multiplyScalar(1 / level);
+  const v0 = chassis.linvel(),
+    along = v0.x * topWay.x + v0.y * topWay.y + v0.z * topWay.z;
+  let v = along;
+  if (accel > 0) v += accel * engineDrive(Math.max(along, speedBefore)) * dt;
+  if (brake > 0) v = v > 1 ? v - 70 * brake * dt : Math.max(v - 26 * brake * dt, -22);
+  const most = (GRIP * w.wall.tread) / MASS,
+    push = Math.max(-most, Math.min(most, v - along)) * MASS;
+  chassis.applyImpulse({ x: topWay.x * push, y: topWay.y * push, z: topWay.z * push }, true);
+}
 const engineDrive = (speed: number) => Math.min(ENGINE.traction, ENGINE.power / Math.max(speed, 1));
 
 /**
@@ -1020,6 +1121,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   if (grounded) w.airTime = 0;
   body.braking = pressed;
 
+  cutTyres(w, body);
   levelSuspension(w, body, grounded ? speedBefore : 0);
   vehicle.updateVehicle(dt, undefined, undefined, w.drivable);
   markSkids(w);
@@ -1028,6 +1130,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   const turning = chassis.angvel();
   spinBefore.set(turning.x, turning.y, turning.z);
   pushOffWalls(track, chassis, RIDE, MASS, w.inertia, body.s, body.free ? NaN : body.lat, w.wall);
+  if (!grounded) driveOnTop(w, accel, brake, speedBefore, dt);
   // Fast and sliding on its body, Rapier steps the car in shorter pieces (see SUBSTEP).
   const pieces = w.scraping ? Math.min(SUBSTEP.most, Math.max(1, Math.ceil((speedBefore * dt) / SUBSTEP.length))) : 1;
   const energyBefore = motionEnergy(w),
@@ -1098,8 +1201,9 @@ function levelSuspension(w: CarWorld, body: CarBody, speed: number) {
   } else w.trim = 0;
   const extra = Math.max(-0.8 * SAG, Math.min(LEVEL_MOST * SAG, (load - 1) * SAG * SPRING_SHARE + w.trim));
   for (let i = 0; i < WHEELS.length; i++) {
-    vehicle.setWheelSuspensionRestLength(i, SUSPENSION.rest + extra);
-    vehicle.setWheelMaxSuspensionTravel(i, SUSPENSION.travel + Math.max(0, extra));
+    const edge = w.edge * CAR_WHEELS[WHEELS[i].front ? 0 : 1].half;
+    vehicle.setWheelSuspensionRestLength(i, SUSPENSION.rest + extra + edge);
+    vehicle.setWheelMaxSuspensionTravel(i, SUSPENSION.travel + Math.max(0, extra) + edge);
   }
 }
 

@@ -50,6 +50,9 @@ export interface WallContact {
   push: THREE.Vector3;
   /** Whether the car lies on a wall's top (see TOP). */
   onTop: boolean;
+  /** How hard its tyres were pressed onto walls' tops this step (an impulse), and the tops' up, weighted by it (see TREAD). */
+  tread: number;
+  treadUp: THREE.Vector3;
 }
 
 /**
@@ -83,6 +86,13 @@ const TOP_POINTS: (readonly [number, number, number])[] = [
   ),
 ];
 
+/**
+ * TOP_POINTS from here to TREAD_END are the tyres' treads. A tyre standing on a top rolls along it: the top drags it only
+ * sideways, not along the way it rolls, and the car drives on it (car.ts), as it does on the road.
+ */
+const TREAD_START = CAR_HULL.length,
+  TREAD_END = TREAD_START + CAR_WHEELS.length * 2 * 3 * 5;
+
 const quat = new THREE.Quaternion(),
   inverse = new THREE.Quaternion(),
   local = new THREE.Vector3(),
@@ -93,6 +103,7 @@ const quat = new THREE.Quaternion(),
   normal = new THREE.Vector3(),
   slide = new THREE.Vector3(),
   twist = new THREE.Vector3(),
+  rolling = new THREE.Vector3(),
   carUp = new THREE.Vector3(),
   turnBy = new THREE.Vector3(),
   lift = new THREE.Vector3(),
@@ -140,6 +151,8 @@ export function pushOffWalls(
 ) {
   out.touching = out.onTop = false;
   out.push.set(0, 0, 0);
+  out.tread = 0;
+  out.treadUp.set(0, 0, 0);
   // Nowhere near a wall: nothing to do (half the car's diagonal and a step's travel sideways to spare).
   // Off the flat course (lat NaN: beside a loop or under a wall ride), each point finds its own way.
   if (
@@ -260,16 +273,28 @@ export function pushOffWalls(
       roadUp(track, then.s, then.lat, normal);
       // Its speed into the top taken away, and how far it has sunk into it undone over a few steps (`firm` of it a step), rather
       // than all at once with a bounce, as the faces do: pushed so hard, a car landing half on a top rolled right over.
-      const sunk = Math.max(0, CAP_TOP - now.above),
-        give = (Math.max(0, -speed.dot(normal)) + (sunk * TOP.firm) / STEP) * massFull(arm, normal, mass, inertia);
-      pushFull(normal, give);
+      // (Its sinking once a step, the first time round; its speed into the top every time round, as it changes.)
+      // The top drags on the point as hard as it truly presses on it (stopping it coming in), not as hard as it is lifted back
+      // out of how far it sank: that lift, fighting the car's anti-roll springs on a car half on a top, would have it dragging
+      // many times its weight, and held it there at full throttle.
+      const sunk = round === 0 ? Math.max(0, CAP_TOP - now.above) : 0,
+        mass1 = massFull(arm, normal, mass, inertia),
+        pressing = Math.max(0, -speed.dot(normal)) * mass1;
+      pushFull(normal, pressing + ((sunk * TOP.firm) / STEP) * mass1);
       out.onTop = true;
       pointSpeed(chassis, arm, speed);
       slide.copy(speed).addScaledVector(normal, -speed.dot(normal));
+      const tread = i >= TREAD_START && i < TREAD_END;
+      if (tread) {
+        out.tread += pressing;
+        out.treadUp.addScaledVector(normal, pressing);
+        rolling.set(0, 0, 1).applyQuaternion(quat).addScaledVector(normal, -rolling.dot(normal));
+        if (rolling.lengthSq() > 1e-6) slide.addScaledVector(rolling.normalize(), -slide.dot(rolling));
+      }
       const sliding = slide.length();
-      if (sliding < 1e-4) continue;
+      if (sliding < 1e-4 || pressing <= 0) continue;
       slide.multiplyScalar(1 / sliding);
-      pushFull(slide, -Math.min(DRAG * give, sliding * massFull(arm, slide, mass, inertia)));
+      pushFull(slide, -Math.min(DRAG * pressing, sliding * massFull(arm, slide, mass, inertia)));
     }
   return out;
 
@@ -369,7 +394,7 @@ function pointSpeed(
 }
 
 /** The road's own up at s, lat: square to its surface. */
-function roadUp(track: Track, s: number, lat: number, out: THREE.Vector3) {
+export function roadUp(track: Track, s: number, lat: number, out: THREE.Vector3) {
   track.place(s + 0.5, lat, 0, b);
   track.place(s - 0.5, lat, 0, a);
   b.sub(a);
