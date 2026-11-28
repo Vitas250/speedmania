@@ -2,7 +2,7 @@ import type { RigidBody } from "@dimforge/rapier3d-deterministic-compat";
 import * as THREE from "three";
 import { CAP_TOP } from "../borders.ts";
 import { STEP } from "../physics.ts";
-import { carSidePoints } from "../carShape.ts";
+import { CAR_FLOOR, CAR_HULL, FLOOR_HALF, carSidePoints } from "../carShape.ts";
 import { WALL, type Track } from "../track.ts";
 import { wallFoot } from "./colliders.ts";
 import { unroll, type Unrolled } from "./mapping.ts";
@@ -39,10 +39,33 @@ const SIDES = [1, -1].map((side) =>
 );
 
 export interface WallContact {
-  /** Whether a wall pushed the car this step, and the way it pushed it (summed, not normalised). */
+  /** Whether a wall's face pushed the car this step, and the way it pushed it (summed, not normalised). */
   touching: boolean;
   push: THREE.Vector3;
+  /** Whether the car lies on a wall's top (see TOP). */
+  onTop: boolean;
 }
+
+/**
+ * The walls' flat tops, worked out here too rather than by Rapier's triangles of them: sliding fast along a top where it rises
+ * into a banked turn, the car's body met Rapier's seams between its triangles as steps facing back down the road and was flung
+ * high into the air. Every point of the car's outline and floor (carShape.ts) that would end the step sunk into a wall's top,
+ * having been at most `reach` metres under it (coming down onto it, or lying on it, rather than pressed into the face), is
+ * pushed back up out of it, square to the top, and dragged along it as the faces drag.
+ * Its push turns the car about every axis: a car balanced on a wall's narrow top tips off it as a real one would.
+ */
+const TOP = { reach: 0.08, firm: 0.3 };
+/**
+ * The points of the car's outline and floor, in its own frame (y up from the bottom of the wheels), that meet a wall's top: the
+ * outline's, and a grid over the floor's underside, close enough across (a third of a metre) that a few always stand on a top
+ * narrower than the floor.
+ */
+const TOP_POINTS: (readonly [number, number, number])[] = [
+  ...CAR_HULL,
+  ...[-1, -0.5, 0, 0.5, 1].flatMap((u) =>
+    [0, 0.25, 0.5, 0.75, 1].map((v) => [u * FLOOR_HALF, CAR_FLOOR.low, CAR_FLOOR.back + (CAR_FLOOR.front - CAR_FLOOR.back) * v] as const),
+  ),
+];
 
 const quat = new THREE.Quaternion(),
   inverse = new THREE.Quaternion(),
@@ -99,7 +122,7 @@ export function pushOffWalls(
   lat: number,
   out: WallContact,
 ) {
-  out.touching = false;
+  out.touching = out.onTop = false;
   out.push.set(0, 0, 0);
   // Nowhere near a wall: nothing to do (half the car's diagonal and a step's travel sideways to spare).
   // Off the flat course (lat NaN: beside a loop or under a wall ride), each point finds its own way.
@@ -153,6 +176,8 @@ export function pushOffWalls(
         // Coming down onto the wall's top from above it is landing on its cap: Rapier's mesh of the wall takes that.
         if (then.above > CAP_TOP || then.above < foot || now.above > CAP_TOP)
           continue;
+        // Nearer the top than the face, come down onto it: the top's (see TOP).
+        if (CAP_TOP - then.above < depth && now.above > CAP_TOP - TOP.reach) continue;
         faceNormal(
           track,
           then.s,
@@ -195,7 +220,52 @@ export function pushOffWalls(
         );
         pushAt(slide, -drag);
       }
+  // The walls' tops (see TOP).
+  for (let round = 0; round < ROUNDS; round++)
+    for (let i = 0; i < TOP_POINTS.length; i++) {
+      const [x, y, z] = TOP_POINTS[i];
+      const p = chassis.translation(),
+        com = chassis.worldCom();
+      point
+        .copy(local.set(x, y - ride, z))
+        .applyQuaternion(quat)
+        .add(arm.set(p.x, p.y, p.z));
+      arm.set(point.x - com.x, point.y - com.y, point.z - com.z);
+      pointSpeed(chassis, arm, speed);
+      ahead.copy(point).addScaledVector(speed, STEP);
+      if (!read(track, point, hint, here, now) || !read(track, ahead, hint, where, then)) continue;
+      const across = Math.abs(then.lat) - track.half(then.s),
+        depth = CAP_TOP - then.above;
+      // Over the top, sunk into it, and having come down onto it rather than in through a face.
+      if (across < 0 || across > WALL || depth <= 0 || now.above < CAP_TOP - TOP.reach) continue;
+      roadUp(track, then.s, then.lat, normal);
+      // Its speed into the top taken away, and how far it has sunk into it undone over a few steps (`firm` of it a step), rather
+      // than all at once with a bounce, as the faces do: pushed so hard, a car landing half on a top rolled right over.
+      const sunk = Math.max(0, CAP_TOP - now.above),
+        give = (Math.max(0, -speed.dot(normal)) + (sunk * TOP.firm) / STEP) * massFull(arm, normal, mass, inertia);
+      pushFull(normal, give);
+      out.onTop = true;
+      pointSpeed(chassis, arm, speed);
+      slide.copy(speed).addScaledVector(normal, -speed.dot(normal));
+      const sliding = slide.length();
+      if (sliding < 1e-4) continue;
+      slide.multiplyScalar(1 / sliding);
+      pushFull(slide, -Math.min(DRAG * give, sliding * massFull(arm, slide, mass, inertia)));
+    }
   return out;
+
+  /** A push of `amount` along `way` at the point (the arm from the car's weight), turning the car about every axis (see TOP). */
+  function pushFull(way: THREE.Vector3, amount: number) {
+    chassis.applyImpulse({ x: way.x * amount, y: way.y * amount, z: way.z * amount }, true);
+    turnBy.crossVectors(arm, way).multiplyScalar(amount);
+    chassis.applyTorqueImpulse({ x: turnBy.x, y: turnBy.y, z: turnBy.z }, true);
+  }
+
+  /** The car's mass as a push at the arm along a direction meets it, turning it about every axis (see pushFull). */
+  function massFull(lever: THREE.Vector3, along: THREE.Vector3, m: number, I: { x: number; y: number; z: number }) {
+    twist.crossVectors(lever, along).applyQuaternion(inverse);
+    return 1 / (1 / m + (twist.x * twist.x) / I.x + (twist.y * twist.y) / I.y + (twist.z * twist.z) / I.z);
+  }
 
   /**
    * A push of `amount` along `way` at the point (the arm from the car's weight): it moves the car, and turns it only about its

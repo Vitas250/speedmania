@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { gateBlocks, gateSites } from "../gateShape.ts";
-import { STAND, STAND_DEPTH, stepTop } from "../standStructure.ts";
+import { ROOF_SIZE, STAND, STAND_DEPTH, STAND_TOP, roofFrame, stepTop } from "../standStructure.ts";
 import { standSites } from "../stands.ts";
 import { GROUND_Y } from "../grass.ts";
 import { HEAD, HOOP, VAULT, hoopSites, supportSites, vaultSites } from "../structures.ts";
@@ -126,6 +126,10 @@ export function scenerySolids(track: Track): Solid[] {
         y1 = stepTop(tier);
       box(frame, (x0 + x1) / 2, y1 / 2, 0, (x1 - x0) / 2, y1 / 2, STAND.length / 2);
     }
+    // Its back wall, and its roof, tilted up toward the back over the terraces (standStructure.ts): a car flying over the stands
+    // lands on the roof rather than falling through it.
+    box(frame, STAND_DEPTH + 0.4, (STAND_TOP + 6) / 2, 0, 0.4, (STAND_TOP + 6) / 2, STAND.length / 2);
+    box(frame.clone().multiply(roofFrame()), 0, 0, 0, ROOF_SIZE[0] / 2, ROOF_SIZE[1] / 2, ROOF_SIZE[2] / 2);
     if (i % 2 === 0) {
       const foot = new THREE.Vector3(STAND_DEPTH + MAST.x, 0, 0).applyMatrix4(frame);
       solids.push({ kind: "tube", a: foot, b: foot.clone().setY(foot.y + MAST.height), radius: MAST.radius });

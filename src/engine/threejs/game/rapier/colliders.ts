@@ -17,6 +17,11 @@ export interface Mesh {
   underside?: boolean;
 }
 
+/**
+ * The side walls' faces are cut into rows (see trackMeshes): two spread over their depth below the road, one `near` (metres)
+ * under the road's level and one at `road` above it, under the cap.
+ */
+const FACE_ROWS = { near: -0.5, road: 0.3 };
 /** How many pieces the road's collision mesh has across its width. */
 const ACROSS = 16;
 
@@ -53,23 +58,22 @@ export function trackMeshes(track: Track): Mesh[] {
   // road goes on down below the road too: a wall that ended at the road's surface would leave an edge there, and a car pressed
   // against the wall low down would catch on it and be levered up the wall.
   const under = (s: number) => wallFoot(track, s);
+  // The faces are cut into rows near the top (FACE_ROWS): a face in one piece from its foot, metres down, up to the cap was made of
+  // triangles a metre long and many metres tall, and Rapier, meeting such a needle at the cap's edge (a car sliding along the
+  // wall's top where it starts to lean into a banked turn), took its surface to point back up the road and flung the car.
   const walls = gridSweep(track, whole, (s) => {
     const W = track.half(s),
-      low = under(s);
-    return [
-      [
-        [-W - WALL, low],
-        [-W - WALL, CAP_TOP],
-        [-W, CAP_TOP],
-        [-W, low],
-      ],
-      [
-        [W, low],
-        [W, CAP_TOP],
-        [W + WALL, CAP_TOP],
-        [W + WALL, low],
-      ],
-    ];
+      low = under(s),
+      // As many rows at every station (the sweep needs it), spread between the foot and the road, the last ones close under
+      // the cap.
+      rows = [low + (FACE_ROWS.near - low) * 0.45, low + (FACE_ROWS.near - low) * 0.8, FACE_ROWS.near, FACE_ROWS.road];
+    // Faces only: the tops are walls.ts's (see its TOP).
+    const up = [...rows.map((y): [number, number] => [0, y]), [0, CAP_TOP] as [number, number]],
+      face = (lat: number, rising: boolean) => {
+        const column = [[lat, low] as [number, number], ...up.map(([, y]): [number, number] => [lat, y])];
+        return rising ? column : column.reverse();
+      };
+    return [face(-W - WALL, true), face(-W, false), face(W, true), face(W + WALL, false)];
   });
   // The end walls: a sheet across the road at each end, from below the road to well above the car.
   // The wheels stand on the road; the walls only push the car's body back. A tyre pressed against a wall's face does not

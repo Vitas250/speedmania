@@ -6,7 +6,7 @@ import { FIRST_SHIFT_SECONDS, GEAR_STARTS_KMH, SHIFT_SECONDS } from "../gearbox.
 import type { Track } from "../track.ts";
 import { GRASS_TOP, trackMeshes } from "./colliders.ts";
 import { scenerySolids } from "./scenery.ts";
-import { CAR_FLOOR, CAR_HULL } from "../carShape.ts";
+import { CAR_FLOOR, CAR_HULL, FLOOR_HALF } from "../carShape.ts";
 import { build, buildTurn, unroll, unrollTurn, type Unrolled } from "./mapping.ts";
 import { DRAG as WALL_DRAG, pushOffWalls, type WallContact } from "./walls.ts";
 
@@ -94,7 +94,7 @@ const EDGE = 0.02;
  *    down past its springs (a hard landing) touches the road with it, and it slides freely: bottoming out takes the car's weight,
  *    not its speed. Made one shape with the outline, it left a car on its roof rocking for ever.
  */
-const BODY_SHAPE = { narrower: 0.04, friction: 0.2, floorHalf: 0.62 };
+const BODY_SHAPE = { narrower: 0.04, friction: 0.2, floorHalf: FLOOR_HALF };
 /** The outline's points, in the car's physics frame (its origin RIDE above the bottom of the wheels). */
 function bodyShape() {
   const widest = Math.max(...CAR_HULL.map(([x]) => Math.abs(x))),
@@ -114,14 +114,14 @@ const FLOOR_LOW = CAR_FLOOR.low,
  */
 const SUBSTEP = { length: 0.3, most: 8 };
 
-/** Whether the car's body (not its wheels) touches the road or the ground: it is sliding on it (see SUBSTEP). */
+/** Whether the car's body (not its wheels) touches anything: the road, the ground, a wall, the scenery (see SUBSTEP). */
 function bodyOnGround(w: CarWorld) {
   const { chassis, world } = w;
   let touching = false;
   for (let k = 0; k < chassis.numColliders() && !touching; k++) {
     const own = chassis.collider(k);
     world.contactPairsWith(own, (other) => {
-      if (touching || !w.drivable(other)) return;
+      if (touching) return;
       world.contactPair(own, other, (manifold) => {
         if (manifold.numContacts()) touching = true;
       });
@@ -170,8 +170,8 @@ const DOWNSHIFT_MARGIN = 0.25;
  * and carries it back off the way it came.
  */
 const TURBO = { push: 30 };
-/** On the grass the engine drives the car this much more weakly than on the road: it accelerates half again as slowly. */
-const GRASS_DRIVE = 1 / 1.5;
+/** On the grass the engine drives the car this much more weakly than on the road: it accelerates half as fast. */
+const GRASS_DRIVE = 1 / 2;
 /** The springs are preloaded for up to this many g of load beyond the car's weight. */
 const LEVEL_MOST = 20,
   /** How fast the preload is trimmed to hold the car at its ride height: share per second per metre off it. */
@@ -274,11 +274,10 @@ const GRIP_EASE = 10;
  * A tyre marks the road sliding across its own way, faster than `from` m/s and at more than `angle` (radians, 5°) off the way
  * it rolls: the wider its slide, the darker, fully at `full` (30°). So a light drift marks lightly and a deep one darkly. The
  * rear tyres also mark worked past `strain` of their grip by the brakes or a turn (fully at `strained`): braking hard at low
- * speed, cornering at the limit. Only the rear: the front tyres run in the same lines, and two marks laid over each other
- * would draw twice as dark. In a drift the front tyres, turned along the car's path, run in lines of their own and mark too,
- * `front` as hard as the rear: four marks, the front pair lighter.
+ * speed, cornering at the limit. Only the rear: the front tyres run in the same lines. In a drift the front tyres, turned along
+ * the car's path, run in lines of their own and mark too. Every tyre that marks marks as dark as the darkest (see markSkids).
  */
-const SKID = { from: 1.5, angle: 0.09, full: 0.52, strain: 0.85, strained: 1.6, front: 0.5 };
+const SKID = { from: 1.5, angle: 0.09, full: 0.52, strain: 0.85, strained: 1.6 };
 /** Between the front wheels and the rear: the length that turns the steering into the car's turn. */
 const WHEELBASE = WHEELS[0].z - WHEELS[2].z;
 
@@ -442,7 +441,7 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
       .setMassProperties(MASS, { x: 0, y: WEIGHT_HIGH - RIDE, z: 0 }, inertia, { w: 1, x: 0, y: 0, z: 0 }),
     chassis,
   );
-  // Its floor, joined to the outline's underside (see BODY_SHAPE), edges rounded (see EDGE).
+  // Its floor, joined to the outline's underside (see BODY_SHAPE).
   world.createCollider(
     R.ColliderDesc.roundCuboid(BODY_SHAPE.floorHalf - EDGE, (FLOOR_TOP - FLOOR_LOW) / 2 - EDGE, (CAR_FLOOR.front - CAR_FLOOR.back) / 2 - EDGE, EDGE)
       .setTranslation(0, (FLOOR_TOP + FLOOR_LOW) / 2 - RIDE, (CAR_FLOOR.front + CAR_FLOOR.back) / 2)
@@ -477,7 +476,7 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
     track,
     shell,
     inertia,
-    wall: { touching: false, push: new THREE.Vector3() },
+    wall: { touching: false, onTop: false, push: new THREE.Vector3() },
     trim: 0,
     steered: 1,
     drift: 0,
@@ -700,7 +699,7 @@ function markSkids(w: CarWorld) {
   quat.set(r.x, r.y, r.z, r.w);
   up.set(0, 1, 0).applyQuaternion(quat);
   const worked = Math.max(0, Math.min(1, (w.strain - SKID.strain) / (SKID.strained - SKID.strain)));
-  // The rear tyres first (WHEELS' order is front, front, rear, rear): in a drift the front ones mark by them.
+  // The rear tyres first (WHEELS' order is front, front, rear, rear): in a drift the front ones mark with them.
   let rear = 0;
   for (const i of [2, 3, 0, 1]) {
     const skid = w.skids[i];
@@ -724,7 +723,7 @@ function markSkids(w: CarWorld) {
       rolling = Math.abs(vx * drive.x + vy * drive.y + vz * drive.z),
       angle = Math.atan2(slide, rolling);
     let sliding = slide > SKID.from && angle > SKID.angle ? Math.min(1, (angle - SKID.angle) / (SKID.full - SKID.angle)) : 0;
-    if (WHEELS[i].front && w.drift > 0.3 && rear > 0) sliding = Math.max(sliding, rear * SKID.front * w.drift);
+    if (WHEELS[i].front && w.drift > 0.3 && rear > 0) sliding = Math.max(sliding, rear * w.drift);
     if (!WHEELS[i].front) rear = Math.max(rear, sliding);
     const strained = WHEELS[i].front ? 0 : worked;
     skid.on = sliding > 0 || strained > 0 || (slide > SKID.from && angle > SKID.angle);
@@ -737,6 +736,10 @@ function markSkids(w: CarWorld) {
     skid.az = lever.z;
     skid.grass = vehicle.wheelGroundObject(i)?.handle === w.grass;
   }
+  // Every tyre that marks marks as dark as the darkest: the car's slide is one slide, front and rear alike.
+  let darkest = 0;
+  for (const skid of w.skids) if (skid.on) darkest = Math.max(darkest, skid.strength);
+  for (const skid of w.skids) if (skid.on) skid.strength = darkest;
 }
 
 /** The turn from the unrolled course to the road as built at s: none off loops and wall rides. */
@@ -1022,7 +1025,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
       }),
     );
   }
-  touching ||= w.wall.touching;
+  touching ||= w.wall.touching || w.wall.onTop;
   report.wall = touching;
   if (touching) report.crash = Math.max(0, speedBefore - Math.hypot(after.x, after.y, after.z));
   body.touching = touching;

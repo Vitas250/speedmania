@@ -34,6 +34,9 @@ export function carSidePoints() {
   return points;
 }
 
+/** Half the width of the car's floor as the physics has it: between the wheels, inside their inner faces (rapier/car.ts). */
+export const FLOOR_HALF = 0.62;
+
 /** The car's floor as drawn: half its width, its bottom and top above the bottom of the wheels, and its back and front. */
 export const CAR_FLOOR = { x: 0.86, low: 0.17, top: 0.31, back: -1.87, front: 1.92 };
 
