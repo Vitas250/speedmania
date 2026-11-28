@@ -83,6 +83,38 @@ const GROUPS = {
   body: group(BODY, ROAD | WALL),
   outline: group(OUTER, ROAD),
 };
+/**
+ * The car's box-shaped colliders (its body's box and its floor) have their edges rounded off by this much, in metres, keeping
+ * their outer size. With sharp edges, a box sliding fast over the road's triangles (bottoming out on a landing, a nose-first
+ * touchdown) was held back at every seam between them: each step it went only a fraction of the way its speed should take it,
+ * though its speed stayed, so the car and the camera stalled and then caught up. Rounded, it slides over them.
+ */
+const EDGE = 0.02;
+/**
+ * Fast, Rapier steps the car in pieces no longer than `length` metres of its travel, up to `most` of them a step. Sliding over the
+ * road's triangles at 500 km/h, a whole step's travel crossed several seams between them, and Rapier's contacts held the car
+ * back at them: it went a fraction of the way its speed should take it, step after step, though its speed stayed, so the car
+ * and the camera stalled on a hard landing and then caught up. In shorter pieces it slides on. Only while its body is on the
+ * road or the ground (it bottomed out, landed nose first, lies on its side), from the step after it touched down: the
+ * touch-down itself is one step, as always. Slower than about 260 km/h, one piece anyway.
+ */
+const SUBSTEP = { length: 0.3, most: 8 };
+
+/** Whether the car's body (not its wheels) touches the road or the ground: it is sliding on it (see SUBSTEP). */
+function bodyOnGround(w: CarWorld) {
+  const { chassis, world } = w;
+  let touching = false;
+  for (let k = 0; k < chassis.numColliders() && !touching; k++) {
+    const own = chassis.collider(k);
+    world.contactPairsWith(own, (other) => {
+      if (touching || !w.drivable(other)) return;
+      world.contactPair(own, other, (manifold) => {
+        if (manifold.numContacts()) touching = true;
+      });
+    });
+  }
+  return touching;
+}
 /** How high the car's weight sits above the bottom of its wheels, in metres. */
 const WEIGHT_HIGH = 0.12;
 /**
@@ -318,6 +350,8 @@ export interface CarWorld {
   trim2: number;
   /** How long the car has been flying, in seconds (see DIVE). */
   airTime: number;
+  /** Whether its body was sliding on the road or the ground after the last step (see SUBSTEP). */
+  scraping: boolean;
   /** The slip angle the drift is swinging the car to, eased (see DRIFT), in radians. */
   slipAim: number;
   /** The tyres' grip left over for turning, eased (see GRIP_EASE), in m/s². */
@@ -381,7 +415,7 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
   // weight would tip the car onto its side in every hard corner. Heavier against roll than its box alone, for the same reason.
   const inertia = { x: (MASS / 12) * (4 * BOX.y ** 2 + 4 * BOX.z ** 2) * 2, y: (MASS / 12) * (4 * BOX.x ** 2 + 4 * BOX.z ** 2), z: (MASS / 12) * (4 * BOX.x ** 2 + 4 * BOX.y ** 2) * 4 };
   const shell = world.createCollider(
-    R.ColliderDesc.cuboid(BOX.x, BOX.y, BOX.z)
+    R.ColliderDesc.roundCuboid(BOX.x - EDGE, BOX.y - EDGE, BOX.z - EDGE, EDGE)
       .setTranslation(0, BOX.high - RIDE, 0)
       // A body sliding on the road or along a wall glides: it is the tyres that grip, not the bodywork. Its own slipperiness
       // wins over the road's and the walls' grip (Rapier otherwise averages the two).
@@ -413,7 +447,7 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
   // pushing it down), the car bottoms out on it instead of sinking on its springs until the wheels are in the ground. It
   // slides freely: bottoming out takes the car's weight, not its speed, and a car squeezed under a low deck can slide out.
   world.createCollider(
-    R.ColliderDesc.cuboid(CAR_FLOOR.x, (CAR_FLOOR.top - CAR_FLOOR.low) / 2, (CAR_FLOOR.front - CAR_FLOOR.back) / 2)
+    R.ColliderDesc.roundCuboid(CAR_FLOOR.x - EDGE, (CAR_FLOOR.top - CAR_FLOOR.low) / 2 - EDGE, (CAR_FLOOR.front - CAR_FLOOR.back) / 2 - EDGE, EDGE)
       .setTranslation(0, (CAR_FLOOR.top + CAR_FLOOR.low) / 2 - RIDE, (CAR_FLOOR.front + CAR_FLOOR.back) / 2)
       .setDensity(0)
       .setFriction(0)
@@ -464,6 +498,7 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
     want: 0,
     trim2: 0,
     airTime: 0,
+    scraping: false,
     slipAim: 0,
     sideGrip: 0,
     strain: 0,
@@ -504,6 +539,7 @@ export function placeCar(w: CarWorld, body: CarBody) {
   w.gear = gearFor(Math.hypot(body.vx, body.vy, body.vz) * 3.6);
   w.shifting = w.drift = w.slideTime = w.trim2 = w.strain = w.letGo = 0;
   w.braked = w.turned = Infinity;
+  w.scraping = false;
   w.drifting = null;
   w.pathKnown = false;
 }
@@ -960,7 +996,12 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   const turning = chassis.angvel();
   spinBefore.set(turning.x, turning.y, turning.z);
   pushOffWalls(track, chassis, RIDE, MASS, w.inertia, body.s, body.free ? NaN : body.lat, w.wall);
-  world.step();
+  // Fast and sliding on its body, Rapier steps the car in shorter pieces (see SUBSTEP).
+  const pieces = w.scraping ? Math.min(SUBSTEP.most, Math.max(1, Math.ceil((speedBefore * dt) / SUBSTEP.length))) : 1;
+  world.timestep = dt / pieces;
+  for (let k = 0; k < pieces; k++) world.step();
+  world.timestep = dt;
+  w.scraping = bodyOnGround(w);
   // On its wheels, or just off them: a car flying into a wall from a jump is the wall's to tumble.
   if ((grounded || (!body.free && body.y - track.ground(body.s, body.lat) < 0.6)) && speedBefore > ARCADE.from) keepUpright(w, spinBefore, planted);
   readCar(w, body);
