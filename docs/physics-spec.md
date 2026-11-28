@@ -1228,6 +1228,11 @@ drag follows how hard the point truly presses (`pressing`), not the lift out of 
 every axis (a car balanced on a narrow top tips off as a real one would). `reach = 0.08`: a point must have been at most
 8 cm under the top before the step (coming down onto it, or resting on it), not pushed into the face.
 
+Face or top: a point pressed into the face just under the top (deeper below the top than into the face) and not above the
+top at the start of the step is the face's, not lifted onto the top: `if (depth > across && now.above < CAP_TOP) continue`.
+Without it, the top of a tyre leaning on a barrier (a car on a banked road's low side, track 14) was lifted onto the barrier's
+top and hung the car there: it could not drive or steer off.
+
 ### 9.3 driveOnTop (car off its wheels' rays, tyres on a wall top)
 
 Called after `pushOffWalls` when `!grounded`:
@@ -1564,7 +1569,7 @@ over several start offsets.
 | `land12` | 27 landings: 96 stalled steps, none rolled past 30°, no crash over 100 km/h (worst 56), mean slowest 426 km/h |
 | `drifthug` | 16 / 352 drift runs flagged |
 | `tyrecap` | 0 cm: no tyre sinks into a barrier top |
-| `capland` | 24 / 32 wall-top landings flagged (this test flags any throw, roll or spin; see baseline for each) |
+| `capland` | 25 / 32 wall-top landings flagged (this test flags any throw, roll or spin; see baseline for each) |
 | `straddle` | half on a barrier (`off0.3`): drives off in most runs, 13-100 km/h after 3 s; fully beached (`off0.6`) on one side drives off, on the other it stands on its tail (stuck, as a real car would be) |
 | `grassroll` | 3 / 32 tilted grass landings flagged; tyres sink at most a few cm while leaning |
 | `tiltsteer` | 0 / 24: no steering effect on a car leaning past 45° |

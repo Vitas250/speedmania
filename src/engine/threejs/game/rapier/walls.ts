@@ -270,6 +270,10 @@ export function pushOffWalls(
         depth = CAP_TOP - then.above;
       // Over the top, sunk into it, and having come down onto it rather than in through a face.
       if (across < 0 || across > WALL || depth <= 0 || now.above < CAP_TOP - TOP.reach) continue;
+      // Pressed into the face just under the top, deeper under the top than into the face, and not above the top a moment
+      // ago: the face's (as the face loop has it), not lifted onto the top. Lifted, the top of a tyre leaning on a barrier
+      // (a car on a banked road's low side) was hung on the barrier's top, and held the car there.
+      if (depth > across && now.above < CAP_TOP) continue;
       roadUp(track, then.s, then.lat, normal);
       // Its speed into the top taken away, and how far it has sunk into it undone over a few steps (`firm` of it a step), rather
       // than all at once with a bounce, as the faces do: pushed so hard, a car landing half on a top rolled right over.
