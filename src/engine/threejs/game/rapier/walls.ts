@@ -2,7 +2,7 @@ import type { RigidBody } from "@dimforge/rapier3d-deterministic-compat";
 import * as THREE from "three";
 import { CAP_TOP } from "../borders.ts";
 import { STEP } from "../physics.ts";
-import { CAR_FLOOR, CAR_HULL, FLOOR_HALF, carSidePoints } from "../carShape.ts";
+import { CAR_FLOOR, CAR_HULL, CAR_WHEELS, FLOOR_HALF, carSidePoints } from "../carShape.ts";
 import { WALL, type Track } from "../track.ts";
 import { wallFoot } from "./colliders.ts";
 import { unroll, type Unrolled } from "./mapping.ts";
@@ -25,6 +25,12 @@ import { unroll, type Unrolled } from "./mapping.ts";
 /** How much of the speed a corner comes into a wall with the wall gives back, and how hard the wall drags on it sliding along. */
 const BOUNCE = 0.12;
 export const DRAG = 0.3;
+/**
+ * A point already this far into a wall (metres) is pushed out of it at most this much a step: a wall stops what comes at it,
+ * whatever its speed, but a point found deep in it (a car rolling off a wall's top down beside it) is eased out, not shot out.
+ * Undone at once, half a metre of it flung a car sideways at a hundred metres a second.
+ */
+const CORRECT = 0.1;
 /** Coming into the wall slower than this, in m/s, it gives nothing back: a car leaning on it stays on it. */
 const BOUNCE_FROM = 2;
 /** Rounds of pushes, each on every point, so pushes at the car's two ends settle together. */
@@ -56,12 +62,22 @@ export interface WallContact {
  */
 const TOP = { reach: 0.08, firm: 0.3 };
 /**
- * The points of the car's outline and floor, in its own frame (y up from the bottom of the wheels), that meet a wall's top: the
- * outline's, and a grid over the floor's underside, close enough across (a third of a metre) that a few always stand on a top
- * narrower than the floor.
+ * The points of the car's outline, floor and tyres, in its own frame (y up from the bottom of the wheels), that meet a wall's
+ * top: the outline's; a grid over the floor's underside, close enough across (a third of a metre) that a few always stand on a
+ * top narrower than the floor; and each tyre's tread round its bottom, across its width, so a tyre over a top stands on it
+ * rather than sinking into it (the wheels are rays, which only the road and the grass stop).
  */
 const TOP_POINTS: (readonly [number, number, number])[] = [
   ...CAR_HULL,
+  ...CAR_WHEELS.flatMap((wheel) =>
+    [-1, 1].flatMap((side) =>
+      [-0.85, 0, 0.85].flatMap((across) =>
+        [-0.9, -0.45, 0, 0.45, 0.9].map(
+          (angle) => [side * (wheel.track + across * wheel.half), wheel.radius * (1 - Math.cos(angle)), wheel.z + wheel.radius * Math.sin(angle)] as const,
+        ),
+      ),
+    ),
+  ),
   ...[-1, -0.5, 0, 0.5, 1].flatMap((u) =>
     [0, 0.25, 0.5, 0.75, 1].map((v) => [u * FLOOR_HALF, CAR_FLOOR.low, CAR_FLOOR.back + (CAR_FLOOR.front - CAR_FLOOR.back) * v] as const),
   ),
@@ -201,10 +217,13 @@ export function pushOffWalls(
         // How fast it came at the face, the first time round: a fast hit gets a little of it back.
         let into = coming.get(key);
         if (into === undefined) coming.set(key, (into = speed.dot(normal)));
-        // Enough push to end the step on the face, and the bounce.
-        const give =
-          (depth / STEP + (into < -BOUNCE_FROM ? -BOUNCE * into : 0)) *
-          massAt(arm, normal, mass, inertia);
+        // Enough push to end the step on the face, and the bounce; but of how far the point is in the wall already, no more than
+        // CORRECT a step (see CORRECT).
+        const already = Math.max(0, outside ? track.half(now.s) + WALL - wallSide * now.lat : wallSide * now.lat - track.half(now.s)),
+          give =
+            (depth / STEP - Math.max(0, already - CORRECT) / STEP + (into < -BOUNCE_FROM ? -BOUNCE * into : 0)) *
+            massAt(arm, normal, mass, inertia);
+        if (give <= 0) continue;
         pushAt(normal, give);
         out.touching = true;
         out.push.addScaledVector(normal, give);

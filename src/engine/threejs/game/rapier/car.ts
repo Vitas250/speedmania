@@ -114,6 +114,38 @@ const FLOOR_LOW = CAR_FLOOR.low,
  */
 const SUBSTEP = { length: 0.3, most: 8 };
 
+const energySpin = new THREE.Vector3(),
+  energyTurn = new THREE.Quaternion();
+/** The car's energy of motion, per kg: its speed's and its spin's (in its own frame, with its turning inertia). */
+function motionEnergy(w: CarWorld) {
+  const { chassis, inertia } = w;
+  const v = chassis.linvel(),
+    r = chassis.rotation(),
+    spin = chassis.angvel();
+  energySpin.set(spin.x, spin.y, spin.z).applyQuaternion(energyTurn.set(r.x, r.y, r.z, r.w).invert());
+  return (v.x * v.x + v.y * v.y + v.z * v.z + (inertia.x * energySpin.x ** 2 + inertia.y * energySpin.y ** 2 + inertia.z * energySpin.z ** 2) / MASS) / 2;
+}
+
+/**
+ * A collision takes energy from what it stops, and never gives it more than it came in with. Rapier's step, though, can: a car
+ * wedged between two things (fallen off a wall's top into the gap before a stand) or caught on a seam was pushed apart by
+ * its solver at tens of metres a second, out of nothing, and flung spinning high into the air. So whatever energy of motion the
+ * step adds beyond what falling gives (gravity's, by how far the car came down) is taken back off its speed and spin alike.
+ * `spare` (m²/s², per kg) leaves the solver's small corrections alone.
+ */
+const KEEP_ENERGY = { spare: 2 };
+function keepEnergy(w: CarWorld, before: number, heightBefore: number) {
+  const { chassis } = w;
+  const allowed = before + Math.max(0, GRAVITY * (heightBefore - chassis.translation().y)) + KEEP_ENERGY.spare,
+    now = motionEnergy(w);
+  if (now <= allowed) return;
+  const k = Math.sqrt(allowed / now),
+    v = chassis.linvel(),
+    spin = chassis.angvel();
+  chassis.setLinvel({ x: v.x * k, y: v.y * k, z: v.z * k }, true);
+  chassis.setAngvel({ x: spin.x * k, y: spin.y * k, z: spin.z * k }, true);
+}
+
 /** Whether the car's body (not its wheels) touches anything: the road, the ground, a wall, the scenery (see SUBSTEP). */
 function bodyOnGround(w: CarWorld) {
   const { chassis, world } = w;
@@ -998,9 +1030,12 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   pushOffWalls(track, chassis, RIDE, MASS, w.inertia, body.s, body.free ? NaN : body.lat, w.wall);
   // Fast and sliding on its body, Rapier steps the car in shorter pieces (see SUBSTEP).
   const pieces = w.scraping ? Math.min(SUBSTEP.most, Math.max(1, Math.ceil((speedBefore * dt) / SUBSTEP.length))) : 1;
+  const energyBefore = motionEnergy(w),
+    heightBefore = chassis.translation().y;
   world.timestep = dt / pieces;
   for (let k = 0; k < pieces; k++) world.step();
   world.timestep = dt;
+  keepEnergy(w, energyBefore, heightBefore);
   w.scraping = bodyOnGround(w);
   // On its wheels, or just off them: a car flying into a wall from a jump is the wall's to tumble.
   if ((grounded || (!body.free && body.y - track.ground(body.s, body.lat) < 0.6)) && speedBefore > ARCADE.from) keepUpright(w, spinBefore, planted);
