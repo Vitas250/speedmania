@@ -1,6 +1,5 @@
 import type RAPIER_NS from "@dimforge/rapier3d-deterministic-compat";
 import * as THREE from "three";
-import { createDrive } from "../drive.ts";
 import { STEP, createReport, type CarBody, type StepReport } from "../physics.ts";
 import type { Track } from "../track.ts";
 import { buildWorld, placeCar, stepCarWorld, type CarWorld, type Skid } from "./car.ts";
@@ -8,7 +7,7 @@ import { buildWorld, placeCar, stepCarWorld, type CarWorld, type Skid } from "./
 type Rapier = typeof RAPIER_NS;
 
 let loading: Promise<Rapier> | null = null;
-/** Loads Rapier once: its WebAssembly comes in its own file, fetched only when the trial is on. */
+/** Loads Rapier once: its WebAssembly comes in its own file, fetched as the game starts. */
 export function loadRapier() {
   loading ??= import("@dimforge/rapier3d-deterministic-compat").then(async (module) => {
     const R = module.default;
@@ -18,15 +17,18 @@ export function loadRapier() {
   return loading;
 }
 
+const POSE = ["x", "y", "z", "yaw", "pitch", "roll", "s"] as const;
+/** Where the car stands on the road and how it is turned. */
+export type CarPose = Pick<CarBody, (typeof POSE)[number]>;
+
 /**
- * The game's drive (see drive.ts), with the car driven by Rapier instead of the game's own physics: the same steps of STEP,
- * the same clock, the same car body for the rest of the game to read. Until Rapier has loaded, it drives exactly as the game's
- * own drive does.
+ * Drives the car with Rapier (car.ts) in whole steps of STEP however long each frame took, so the same driving gives the same
+ * run on every screen. The steps run up to one ahead of the clock; `shown` is the car between the last two: where it is at
+ * the clock's time. Until Rapier has loaded (a moment as the game starts), the car waits where it stands and the clock does
+ * not run.
  */
 export function createRapierDrive(body: CarBody) {
-  const classic = createDrive(body);
-  const POSE = ["x", "y", "z", "yaw", "pitch", "roll", "s"] as const;
-  const shown = classic.shown,
+  const shown: CarPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, s: 0 },
     before = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, s: 0, free: false },
     step = createReport(),
     report = createReport();
@@ -39,7 +41,7 @@ export function createRapierDrive(body: CarBody) {
   let skids: Skid[][] = [];
   void loadRapier().then((rapier) => void (R = rapier));
 
-  const active = (track: Track) => R !== null;
+  const active = () => R !== null;
   /** The car's world for this track, built when the track changes. */
   const worldFor = (track: Track) => {
     if (car?.track !== track) {
@@ -59,37 +61,38 @@ export function createRapierDrive(body: CarBody) {
 
   return {
     shown,
-    /** Whether Rapier is driving the car on this track. */
-    rapierOn: (track: Track) => active(track),
+    /** Whether Rapier has loaded and drives the car. */
+    ready: active,
+    /** Seconds the car has driven this run: the race clock reads this, so it never parts from the steps. */
     clock: () => clock,
     /** The gear the car is in and whether it is changing gear, while Rapier drives it (see gearbox.ts). */
-    gearbox: (track: Track) => (active(track) && car?.track === track ? { gear: car.gear, shifting: car.shifting > 0 } : null),
+    gearbox: (track: Track) => (active() && car?.track === track ? { gear: car.gear, shifting: car.shifting > 0 } : null),
     /** The tyres' marks for each step since this was last asked, all four tyres each step (see skidMarks.ts). */
     takeSkids() {
       const taken = skids;
       skids = [];
       return taken;
     },
+    /** A new run: the clock at zero and no step driven. */
     reset() {
-      classic.reset();
       steps = clock = 0;
     },
     /** The car was put somewhere in an instant: Rapier's car goes there too, at rest. */
     place() {
-      classic.place();
-      for (const key of POSE) before[key] = body[key];
+      for (const key of POSE) before[key] = shown[key] = body[key];
       placed = false;
     },
+    /**
+     * Moves the clock on by a frame and drives every step that starts by then. `pressed` is whether the brake is down at all,
+     * which the air brake goes by. `each` hears of each step: where along the road it started, and when on the clock.
+     * Returns what the frame's steps did between them.
+     */
     advance(dt: number, track: Track, steer: number, accel: number, brake: number, pressed: boolean, each?: (from: number, start: number) => void): StepReport {
-      if (!active(track)) {
-        const result = classic.advance(dt, track, steer, accel, brake, pressed, each);
-        clock = classic.clock();
-        return result;
-      }
-      const w = worldFor(track);
-      clock += dt;
       report.landed = report.turbo = report.wall = false;
       report.crash = report.impact = 0;
+      if (!active()) return report;
+      const w = worldFor(track);
+      clock += dt;
       for (; steps * STEP <= clock; steps++) {
         for (const key of POSE) before[key] = body[key];
         before.free = body.free;

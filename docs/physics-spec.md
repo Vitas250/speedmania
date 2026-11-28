@@ -1,7 +1,7 @@
 # SPEEDMANIA car physics: specification for the Godot port
 
 Source of truth: branch `feat/rapier-physics`, commit `889de32` (web version, TypeScript + Three.js +
-`@dimforge/rapier3d-deterministic-compat` 0.21.0, switched on in the browser with `?physics=rapier`).
+`@dimforge/rapier3d-deterministic-compat` 0.21.0; the game's only physics since the old one was removed).
 Files described: `src/engine/threejs/game/rapier/{car,walls,colliders,scenery,mapping,drive,mode}.ts`,
 `src/engine/threejs/game/{physics,sim,track,carShape,gateShape,gearbox,skidMarks,engineModel}.ts`.
 
@@ -24,9 +24,8 @@ Files described: `src/engine/threejs/game/rapier/{car,walls,colliders,scenery,ma
 - Where the code is unclear or its comments disagree with it, this document says "unclear in code" or lists it in
   section 15. Nothing here is guessed; where Rapier-internal behaviour is described from Rapier's source rather than from
   the game's code, that is said.
-- Not part of the port: the old analytic physics (`stepCar` in `physics.ts`, with its `TOP`, `BOOST_TOP`, `PAD_PUSH`,
-  `followWall`, `hitWall`, blocks and ramp walls). It is the game's non-Rapier mode. Only `STEP`, `GRAVITY`, `onRoad`,
-  `spawnBody`, `CarBody` and `StepReport` from `physics.ts` are used by the Rapier car.
+- The game's first, analytic physics (`stepCar`) has been removed from the code; only `STEP`, `GRAVITY`, `onRoad`,
+  `spawnBody`, `CarBody` and `StepReport` remain in `physics.ts`, shared with the Rapier car.
 
 ---
 

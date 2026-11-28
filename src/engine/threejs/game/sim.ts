@@ -11,9 +11,6 @@ import { createWheelGeometry } from "./wheel.ts";
 import { TURNTABLE_HEIGHT, createMenuStage } from "./menuStage.ts";
 import { frameMenu } from "./menuCamera.ts";
 import { STEP, TOP, createBody, onRoad, spawnBody } from "./physics.ts";
-import { curveWallTest, findCurves, wallTest } from "./wallTest.ts";
-import { createDrive } from "./drive.ts";
-import { RAPIER_MODE } from "./rapier/mode.ts";
 import { createRapierDrive } from "./rapier/drive.ts";
 import { createContactShadows } from "./contactShadows.ts";
 import { createSkidMarks } from "./skidMarks.ts";
@@ -287,7 +284,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
   ghost.group.traverse((object) => (object.castShadow = false));
   ghost.group.visible = false;
   scene.add(car.group, mirror.group, ghost.group);
-  // The tyres' marks where they slide (the trial Rapier physics knows each tyre's slide; the game's own physics leaves none).
+  // The tyres' marks where they slide (the physics knows each tyre's slide).
   const skidMarks = runtime.own(createSkidMarks());
   scene.add(skidMarks.mesh);
   // The in-game records panel: other players' runs, fetched when picked or watched; their ghosts race with the player,
@@ -307,10 +304,8 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
 
   // Simulation state
   // The car drives in fixed steps; `shown` is where a frame finds it between two of them.
-  // With the Rapier trial on (?physics=rapier), Rapier drives the car; otherwise the game's own physics, as always.
   const body = createBody(),
-    rapierDrive = RAPIER_MODE ? createRapierDrive(body) : null,
-    drive = rapierDrive ?? createDrive(body),
+    drive = createRapierDrive(body),
     shown = drive.shown,
     recorder = createReplayRecorder();
   let mode: "menu" | "race" = "menu",
@@ -614,7 +609,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     car.group.rotation.set(-shown.pitch, shown.yaw, -shown.roll, "YXZ");
     standOnTrack(car.group, shown.x, shown.y, shown.z);
     // The contact shadows lie on the road under the car, at the road's own angle there, whatever the car does in the air; under
-    // a car off the road (past its walls, or free beside a loop or under a wall ride: only on the trial Rapier physics), on the grass.
+    // a car off the road (past its walls, or free beside a loop or under a wall ride), on the grass.
     const offRoad = (lat: number, s: number) => Math.abs(lat) > track.half(s) + WALL;
     const free = body.free || offRoad(body.lat, shown.s),
       ground = free ? GROUND_Y : track.ground(shown.s, body.lat);
@@ -1027,7 +1022,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
   /** Drives the car through the frame, then lets the sounds and the wheels follow. */
   function step(dt: number, steer: number, accel: number, brake: number, pressed: boolean) {
     const report = drive.advance(dt, track, steer, accel, brake, pressed, crossLines);
-    if (rapierDrive) skidMarks.add(rapierDrive.takeSkids());
+    skidMarks.add(drive.takeSkids());
     if (report.turbo) audio.turbo(body.surge ? 2 : 1);
     // Landings and hits share one thump, at most one per impact: scraping on along a wall costs no speed, so plays nothing,
     // and a short pause keeps a hit and the landing that follows it from stacking up.
@@ -1230,7 +1225,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     if (phase === "countdown" || phase === "idle" || engineOff) audio.silenceEngine();
     else {
       // Driven through a gearbox (Rapier), the sound changes gear with it, and the engine lets off through each change.
-      const gearbox = rapierDrive?.gearbox(track) ?? null;
+      const gearbox = drive.gearbox(track);
       audio.engine(dt, {
         speed,
         boost: phase === "running" && body.boost > 0 ? (body.surge ? 2 : 1) : 0,
@@ -1349,7 +1344,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     debug: {
       state: () => ({
         phase,
-        physics: rapierDrive?.rapierOn(track) ? "rapier" : "game",
+        physicsReady: drive.ready(),
         trackId: def.id,
         trackS: Math.round(body.s),
         speed: Math.round(Math.hypot(body.vx, body.vz)),
@@ -1395,11 +1390,6 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
       warpTo(s: number) {
         spawnAt(s);
       },
-      /** Drives a stand-in car into the loaded track's side wall: see wallTest. */
-      wallTest: (angle: number, kmh: number, side: number, s?: number, steer?: number) => wallTest(track, angle, kmh, side, s, steer),
-      /** The loaded track's tightest curves, and a stand-in car run into a curve's outer wall: see curveWallTest. */
-      findCurves: () => findCurves(track),
-      curveWallTest: (s: number, kmh: number, angle?: number, steerAway?: number | null, seconds?: number) => curveWallTest(track, s, kmh, angle, steerAway, seconds),
       finishNow() {
         if (phase !== "running") return;
         while (checkpoint < track.checkpoints.length) crossCheckpoint(checkpoint, time);

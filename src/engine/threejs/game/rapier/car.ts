@@ -570,7 +570,7 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
     vehicle.setWheelSuspensionCompression(i, SUSPENSION.compression);
     vehicle.setWheelSuspensionRelaxation(i, SUSPENSION.relaxation);
     // Grip: the game's car corners at its top speeds with more than 3 g to the side, as a racing game's car does; tyres with
-    // less would slide it off the road where the game's own physics holds it.
+    // less would slide it off the road in the turns the tracks were laid out for.
     vehicle.setWheelFrictionSlip(i, GRIP);
     vehicle.setWheelSideFrictionStiffness(i, SIDE_STIFFNESS);
   });
@@ -1021,7 +1021,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     w.trim2 = w.strain = 0;
   }
   w.shifting = Math.max(0, w.shifting - dt);
-  // Steering: the car turns at the game's own rate for its speed, as it does in the game's own physics (an arcade racer's
+  // Steering: the car turns at the game's own rate for its speed, as the game's first physics turned it (an arcade racer's
   // steering: the tyres point where the car turns and grip it round, they do not slide it into a spin). The front wheels
   // turn to match, so the tyres agree with the turn.
   const speed = Math.abs(along),
