@@ -14,12 +14,8 @@ type Rapier = typeof RAPIER_NS;
 
 /** The car's mass, in kg. Its drive is set as acceleration, so the mass only matters for how it meets the world. */
 const MASS = 900;
-/**
- * The body's box for collisions: half its width, height and length, in metres, and the height of its middle above the bottom of
- * the wheels. Narrower than the wheels, which stand out to the sides; thin and high, so the suspension can take a hard landing
- * through its whole travel before the body would touch the road.
- */
-const BOX = { x: 0.78, y: 0.16, z: 2.15, high: 0.66 };
+/** The box the car's turning inertia is worked out from: half its width, height and length, in metres. Not a shape it collides with. */
+const BOX = { x: 0.78, y: 0.16, z: 2.15 };
 /** The car's middle stands this high above the bottom of its wheels: the frame the game draws the car in has its origin there. */
 const RIDE = 0.62;
 /** Where the wheels hang from the body, in the body's frame: across, down the suspension, and along. */
@@ -74,22 +70,40 @@ const DIVE = { rate: 0.2, most: 0.2 };
  */
 const ROAD = 1,
   WALL = 2,
-  BODY = 4,
-  OUTER = 16;
+  BODY = 4;
 const group = (member: number, meets: number) => (member << 16) | meets;
 const GROUPS = {
-  road: group(ROAD, BODY | OUTER),
+  road: group(ROAD, BODY),
   wall: group(WALL, BODY),
   body: group(BODY, ROAD | WALL),
-  outline: group(OUTER, ROAD),
 };
 /**
- * The car's box-shaped colliders (its body's box and its floor) have their edges rounded off by this much, in metres, keeping
- * their outer size. With sharp edges, a box sliding fast over the road's triangles (bottoming out on a landing, a nose-first
- * touchdown) was held back at every seam between them: each step it went only a fraction of the way its speed should take it,
- * though its speed stayed, so the car and the camera stalled and then caught up. Rounded, it slides over them.
+ * A box sliding fast over the road's triangles (bottoming out on a landing, a nose-first touchdown) was held back at every seam
+ * between them when its edges were sharp: its edges are rounded off by this much, in metres, keeping its outer size.
  */
 const EDGE = 0.02;
+/**
+ * The car's body, two shapes joined into one, the wheels being rays (the vehicle controller) and not part of it:
+ *  - its outline as drawn (carShape.ts: low over its nose and front tyres, up to its roll hoop and rear wing, out to the rear
+ *    tyres' outer faces). It carries the car's mass, and meets the road, the grass, a deck's underside, the scenery and the walls'
+ *    tops, outsides and ends; the car lies on it on its roof or its side. `narrower` (metres a side) keeps it just inside the line
+ *    the side walls hold the car to (walls.ts), so it never meets a wall's face, which walls.ts handles. `friction`: bodywork on
+ *    concrete.
+ *  - its floor, from the floor's underside (CAR_FLOOR.low above the bottom of the wheels) up to the outline's bottom, between the
+ *    wheels (`floorHalf` a side, inside their inner faces), from the front tyres' front to the rear tyres' back. Only a car pressed
+ *    down past its springs (a hard landing) touches the road with it, and it slides freely: bottoming out takes the car's weight,
+ *    not its speed. Made one shape with the outline, it left a car on its roof rocking for ever.
+ */
+const BODY_SHAPE = { narrower: 0.04, friction: 0.2, floorHalf: 0.62 };
+/** The outline's points, in the car's physics frame (its origin RIDE above the bottom of the wheels). */
+function bodyShape() {
+  const widest = Math.max(...CAR_HULL.map(([x]) => Math.abs(x))),
+    squeeze = (widest - BODY_SHAPE.narrower) / widest;
+  return new Float32Array(CAR_HULL.flatMap(([x, y, z]) => [x * squeeze, y - RIDE, z]));
+}
+/** The floor's bottom and top above the bottom of the wheels: up to the outline's lowest point. */
+const FLOOR_LOW = CAR_FLOOR.low,
+  FLOOR_TOP = Math.min(...CAR_HULL.map(([, y]) => y));
 /**
  * Fast, Rapier steps the car in pieces no longer than `length` metres of its travel, up to `most` of them a step. Sliding over the
  * road's triangles at 500 km/h, a whole step's travel crossed several seams between them, and Rapier's contacts held the car
@@ -412,48 +426,31 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
 
   const chassis = world.createRigidBody(R.RigidBodyDesc.dynamic().setCcdEnabled(true).setCanSleep(false));
   // The weight sits low, close to where the tyres meet the road, as arcade racers set it: with the tyres' racing grip a higher
-  // weight would tip the car onto its side in every hard corner. Heavier against roll than its box alone, for the same reason.
+  // weight would tip the car onto its side in every hard corner. Its turning inertia is a box's (BOX), heavier against roll than
+  // that box alone, for the same reason.
   const inertia = { x: (MASS / 12) * (4 * BOX.y ** 2 + 4 * BOX.z ** 2) * 2, y: (MASS / 12) * (4 * BOX.x ** 2 + 4 * BOX.z ** 2), z: (MASS / 12) * (4 * BOX.x ** 2 + 4 * BOX.y ** 2) * 4 };
+  // The car's one body shape (see BODY_SHAPE): it carries the car's mass, meets the road, the grass, a deck's underside, the
+  // scenery and the walls' tops, outsides and ends, and the car lies on it on its roof or its side, or bottoms out on it.
   const shell = world.createCollider(
-    R.ColliderDesc.roundCuboid(BOX.x - EDGE, BOX.y - EDGE, BOX.z - EDGE, EDGE)
-      .setTranslation(0, BOX.high - RIDE, 0)
-      // A body sliding on the road or along a wall glides: it is the tyres that grip, not the bodywork. Its own slipperiness
-      // wins over the road's and the walls' grip (Rapier otherwise averages the two).
-      .setFriction(0.05)
+    R.ColliderDesc.convexHull(bodyShape())!
+      // Bodywork on concrete slides: it is the tyres that grip. Its own slipperiness wins over what it touches (Rapier otherwise
+      // averages the two), and bottoming out on a landing takes the car's weight more than its speed.
+      .setFriction(BODY_SHAPE.friction)
       .setFrictionCombineRule(R.CoefficientCombineRule.Min)
       .setRestitution(0.05)
       .setCollisionGroups(GROUPS.body)
-      .setMassProperties(MASS, { x: 0, y: WEIGHT_HIGH - BOX.high, z: 0 }, inertia, { w: 1, x: 0, y: 0, z: 0 }),
+      .setMassProperties(MASS, { x: 0, y: WEIGHT_HIGH - RIDE, z: 0 }, inertia, { w: 1, x: 0, y: 0, z: 0 }),
     chassis,
   );
-  // The wheels are rays, which pass through walls: a box out to the wheels' outer faces, nose to wing (the footprint the game's
-  // own physics keeps out of the walls), stops them at a wall as the body is stopped. It meets the walls only, never the road,
-  // so it can sit at the height of the car's weight: a wall's push then goes through the weight and cannot lever the car over,
-  // however hard it scrapes along it.
-  // The car's whole outline as drawn (carShape.ts): low over its nose and front tyres, up to its roll hoop and rear wing. It
-  // meets the road, the grass, a deck's underside and the scenery: a car that lands on its roof or its side lies on them,
-  // rather than sinking into the road down to its body's box, and a car under a low deck meets it where it is seen to.
+  // Its floor, joined to the outline's underside (see BODY_SHAPE), edges rounded (see EDGE).
   world.createCollider(
-    R.ColliderDesc.convexHull(new Float32Array(CAR_HULL.flatMap(([x, y, z]) => [x, y - RIDE, z])))!
-      .setDensity(0)
-      // Bodywork scraping on concrete: its own friction, not averaged up toward the road's grip.
-      .setFriction(0.4)
-      .setFrictionCombineRule(R.CoefficientCombineRule.Min)
-      .setRestitution(0.05)
-      .setCollisionGroups(GROUPS.outline),
-    chassis,
-  );
-  // The car's floor as drawn (carShape.ts), meeting what the outline meets: pressed down far enough (a hard landing, a low deck
-  // pushing it down), the car bottoms out on it instead of sinking on its springs until the wheels are in the ground. It
-  // slides freely: bottoming out takes the car's weight, not its speed, and a car squeezed under a low deck can slide out.
-  world.createCollider(
-    R.ColliderDesc.roundCuboid(CAR_FLOOR.x - EDGE, (CAR_FLOOR.top - CAR_FLOOR.low) / 2 - EDGE, (CAR_FLOOR.front - CAR_FLOOR.back) / 2 - EDGE, EDGE)
-      .setTranslation(0, (CAR_FLOOR.top + CAR_FLOOR.low) / 2 - RIDE, (CAR_FLOOR.front + CAR_FLOOR.back) / 2)
+    R.ColliderDesc.roundCuboid(BODY_SHAPE.floorHalf - EDGE, (FLOOR_TOP - FLOOR_LOW) / 2 - EDGE, (CAR_FLOOR.front - CAR_FLOOR.back) / 2 - EDGE, EDGE)
+      .setTranslation(0, (FLOOR_TOP + FLOOR_LOW) / 2 - RIDE, (CAR_FLOOR.front + CAR_FLOOR.back) / 2)
       .setDensity(0)
       .setFriction(0)
       .setFrictionCombineRule(R.CoefficientCombineRule.Min)
       .setRestitution(0.05)
-      .setCollisionGroups(GROUPS.outline),
+      .setCollisionGroups(GROUPS.body),
     chassis,
   );
   const vehicle = world.createVehicleController(chassis);
