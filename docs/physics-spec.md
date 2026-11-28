@@ -762,6 +762,11 @@ flat  = v - up*(v·up);  if |flat| > 1: impulse = flat/|flat| * scrub
 
 ### 7.12 Drift state machine (`steerDrift`)
 
+Note: the automatic slide at very high speed (`SLIDE`: steering > 0.9 above 470 km/h for 0.5 s started a drift without the
+brake) was removed: half a second into a held turn it changed how sharply the car turned with the keys unchanged (`turnrate`
+test). A drift starts only with the brake. Anything below that mentions SLIDE, `slideTime` or a "speed" drift is obsolete.
+
+
 `DRIFT` constants:
 
 | Key | Value | Meaning |
@@ -1232,6 +1237,15 @@ Face or top: a point pressed into the face just under the top (deeper below the 
 top at the start of the step is the face's, not lifted onto the top: `if (depth > across && now.above < CAP_TOP) continue`.
 Without it, the top of a tyre leaning on a barrier (a car on a banked road's low side, track 14) was lifted onto the barrier's
 top and hung the car there: it could not drive or steer off.
+
+### 9.2b What touching a wall costs (`HIT = { cost: 0.25, from: 1, scrape: 0.2 }`, car.ts `wallHit`)
+
+After `pushOffWalls`, with `n` = the wall's push direction (normalised `wall.push`) and `into` = the speed the car came into
+the wall with this step (`-velocityBefore · n`): the car's speed along the wall loses
+`cost · max(0, into − from) + scrape · |wall.push| / MASS` m/s (capped at that speed), as an impulse at the centre of mass
+(no turn). The wall's own drag where it touches stays `DRAG = 0.3` (more there spun a car pressed against a wall). Measured
+on a straight (`wallcost`): a glancing hit costs about 3% at 3°, 7% at 6°, 16% at 10°, 25% at 15°, 50% at 25°; riding a
+bend's outer wall costs about 75-165 km/h a second of contact, and is always slower than driving the bend clean.
 
 ### 9.3 driveOnTop (car off its wheels' rays, tyres on a wall top)
 
