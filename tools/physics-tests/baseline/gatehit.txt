@@ -1,0 +1,16 @@
+track 1: 890 solids (29 ms), gates solid
+track 2: 1055 solids (2 ms), gates solid
+track 3: 972 solids (2 ms), gates solid
+track 4: 1179 solids (7 ms), gates solid
+track 5: 1283 solids (4 ms), gates solid
+track 6: 1211 solids (6 ms), gates solid
+track 7: 1589 solids (5 ms), gates solid
+track 8: 1701 solids (6 ms), gates solid
+track 9: 1772 solids (6 ms), gates solid
+track 10: 1689 solids (6 ms), gates solid
+track 11: 1836 solids (7 ms), gates solid
+track 12: 1207 solids (4 ms), gates solid
+track 13: 2862 solids (10 ms), gates solid
+track 14: 2424 solids (11 ms), gates solid
+track 15: 2058 solids (9 ms), gates solid
+0/1008 flagged

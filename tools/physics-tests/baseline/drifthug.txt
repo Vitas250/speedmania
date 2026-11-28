@@ -1,0 +1,32 @@
+track 1: 2 curves
+  s608 R175 220 inside: wall -6cm under -2cm lean 14° touch 1.7s min 0 LEAN14°
+  s1366 R-230 220 inside: wall -3cm under -4cm lean 8° touch 1.8s min 0 LEAN8°
+track 2: 2 curves, clean
+track 3: 4 curves, clean
+track 4: 6 curves
+  s750 R80 220 inside: wall -0cm under -2cm lean 11° touch 1.7s min 61 LEAN11°
+  s1110 R-80 220 inside: wall -0cm under -3cm lean 11° touch 1.7s min 64 LEAN11°
+  s2070 R-95 220 inside: wall -0cm under -3cm lean 10° touch 1.5s min 38 LEAN10°
+track 5: 4 curves
+  s2080 R100 220 inside: wall -0cm under -2cm lean 9° touch 1.6s min 48 LEAN9°
+track 6: 11 curves, clean
+track 7: 5 curves, clean
+track 8: 5 curves, clean
+track 9: 4 curves, clean
+track 10: 7 curves, clean
+track 11: 7 curves, clean
+track 12: 3 curves, clean
+track 13: 13 curves, clean
+track 14: 6 curves
+  s1560 R150 220 inside: wall 476cm under 9cm lean 66° touch 1.0s min 69 IN-WALL476cm IN-ROAD9cm LEAN66°
+  s1560 R150 220 outside: wall 14cm under 12cm lean 4° touch 2.2s min 0 IN-WALL14cm IN-ROAD12cm
+  s1560 R150 320 inside: wall 0cm under 12cm lean 3° touch 1.4s min 0 IN-ROAD12cm
+  s1560 R150 320 outside: wall 14cm under 14cm lean 4° touch 2.2s min 0 IN-WALL14cm IN-ROAD14cm
+  s2590 R-160 220 inside: wall 7cm under 5cm lean 14° touch 1.8s min 0 IN-WALL7cm LEAN14°
+  s2590 R-160 320 inside: wall 7cm under 15cm lean 14° touch 1.8s min 0 IN-WALL7cm IN-ROAD15cm LEAN14°
+  s3450 R110 220 inside: wall -1cm under -3cm lean 12° touch 1.8s min 70 LEAN12°
+  s4510 R-220 220 inside: wall -0cm under 0cm lean 10° touch 1.8s min 65 LEAN10°
+  s5260 R95 220 inside: wall -0cm under -3cm lean 10° touch 1.8s min 74 LEAN10°
+track 15: 9 curves
+  s4556 R-130 220 inside: wall -0cm under -2cm lean 9° touch 1.8s min 72 LEAN9°
+16/352 drift runs flagged

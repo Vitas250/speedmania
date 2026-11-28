@@ -1,0 +1,43 @@
+track 1: all right
+track 2: all right
+track 3: all right
+track 4: all right
+track 5: all right
+track 6:
+  (noGrip s1393 road: 31.3→37.8)
+  (noGrip s1393 grassL: 31.5→38.5)
+  (noGrip s1393 grassR: 31.5→38.5)
+track 7: all right
+track 8: all right
+track 9: all right
+track 10:
+  (noGrip s769 road: 31.3→37.8)
+  (noGrip s769 grassL: 31.5→38.5)
+  (noGrip s769 grassR: 31.5→38.5)
+  (noGrip s1480 road: 32.2→38.6)
+  (noGrip s1480 grassL: 32.1→40.6)
+  (noGrip s1480 grassR: 30.9→36.1)
+  (noGrip s2010 road: 33.6→39.9)
+  (noGrip s2010 grassL: 31.7→34.7)
+  (noGrip s2010 grassR: 32.8→41.2)
+  (noGrip s2660 road: 31.6→38.1)
+  (noGrip s2660 grassL: 32.2→40.1)
+  (noGrip s2660 grassR: 30.9→36.8)
+  (noGrip s3550 road: 31.3→37.9)
+  (noGrip s3550 grassL: 31.9→39.9)
+  (noGrip s3550 grassR: 31.1→36.9)
+track 11: all right
+track 12: all right
+track 13:
+  (noGrip s2470 road: 31.3→37.8)
+  (noGrip s2470 grassL: 31.5→38.5)
+  (noGrip s2470 grassR: 31.5→38.5)
+track 14: all right
+track 15:
+  (noGrip s1215 road: 31.3→37.8)
+  (noGrip s1215 grassL: 31.5→38.5)
+  (noGrip s1215 grassR: 31.5→38.5)
+  (noGrip s5025 road: 31.3→37.8)
+  (noGrip s5025 grassL: 31.5→38.5)
+  (noGrip s5025 grassR: 31.5→38.5)
+0/350 wrong, onRoad mismatches 0

@@ -1,0 +1,16 @@
+track 1 (straight at s1614, half 11): all clean
+track 2 (straight at s1494, half 11): all clean
+track 3 (straight at s714, half 11): all clean
+track 4 (straight at s2704, half 11): all clean
+track 5 (straight at s2334, half 11): all clean
+track 6 (straight at s1264, half 11): all clean
+track 7 (straight at s124, half 9.5): all clean
+track 8 (straight at s514, half 9.5): all clean
+track 9 (straight at s554, half 9.5): all clean
+track 10 (straight at s1054, half 9.5): all clean
+track 11 (straight at s554, half 9.5): all clean
+track 12 (straight at s554, half 9.5): all clean
+track 13 (straight at s534, half 8): all clean
+track 14 (straight at s534, half 9): all clean
+track 15 (straight at s1024, half 8.5): all clean
+0/270 hits flagged
