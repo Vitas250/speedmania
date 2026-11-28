@@ -7,18 +7,17 @@ export const CAMPAIGN_SIZE = 15;
 
 /**
  * Season 1. Distances are metres along the centerline; each run starts 24 m in and ends 160 m before the road does.
- * Each champion time is the test bot's clean run driven as a precise player at a keyboard drives (runBot's `keyboard`),
- * with one air-brake tap on every jump, less 0.1% and rounded to the nearest twentieth of a second.
- * The bot's own exact hands are about 1% faster: no player can match those, so a time set from them is out of reach.
- * Slip Street and Night Needle are the exceptions: players beat the bot's line there by seconds, so their champion times
- * stand 0.8% behind the fastest posted time, the margin the fastest times keep on the other tracks.
+ * Each champion time is the champion-time driver's fastest clean run (tools/physics-tests/champion.mts: a smooth racing line,
+ * driven with exact steering on the game's physics, one air-brake tap on every jump), plus 1%, rounded to the nearest
+ * twentieth of a second. Exact steering is about 1% faster than a precise player at a keyboard can drive, so the champion
+ * time is within reach of the best players and no further.
  * The leaderboard's server-side checks hold a copy of each champion time and checkpoint count: change both together.
  */
 export const TRACKS: TrackDef[] = [
   {
     id: 1,
     name: "Sunline Sprint",
-    champion: 21300,
+    champion: 19350,
     sky: "midday",
     // Straight, easy right, straight, broad banked left, ramp straight, right, turbo straight.
     segments: [
@@ -41,7 +40,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 2,
     name: "Easy Arc",
-    champion: 23350,
+    champion: 21400,
     sky: "midday",
     // Three long sweepers, each followed by a turbo pad on the straight out of it.
     segments: [
@@ -64,7 +63,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 3,
     name: "First Flight",
-    champion: 25500,
+    champion: 21850,
     sky: "midday",
     // Easy right, a small jump on the long straight, an S-curve, easy left, turbo to the line.
     segments: [
@@ -86,7 +85,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 4,
     name: "Bank Shot",
-    champion: 33900,
+    champion: 32050,
     sky: "afternoon",
     // Right, then two steep banked U-turns back to back, then three quicker turns to the line.
     segments: [
@@ -114,7 +113,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 5,
     name: "Ramp Runner",
-    champion: 35150,
+    champion: 31350,
     sky: "afternoon",
     // Three jumps down the back straight, two more after the right-hander, one last jump to the line.
     segments: [
@@ -143,7 +142,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 6,
     name: "Green Chicane",
-    champion: 35450,
+    champion: 32550,
     sky: "afternoon",
     // Three chicanes, each tighter than the last, with a No-Grip patch on the straight before the second.
     segments: [
@@ -177,7 +176,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 7,
     name: "Loop Lane",
-    champion: 39400,
+    champion: 31850,
     sky: "sunset",
     half: 9.5,
     // Turbo into the loop, then five fast sweepers with a jump that lands into the fourth.
@@ -206,7 +205,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 8,
     name: "Sky Bridge",
-    champion: 41800,
+    champion: 37350,
     sky: "sunset",
     half: 9.5,
     // Climb onto a narrow bridge with one bend, drop off its end, then turns with a jump into the last.
@@ -243,7 +242,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 9,
     name: "Turbo Tunnel",
-    champion: 39450,
+    champion: 36250,
     sky: "sunset",
     half: 9.5,
     // Red Turbo down the light tunnel into a long left-hand wall ride, then a jump into the closing turns.
@@ -271,7 +270,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 10,
     name: "Slip Street",
-    champion: 44100,
+    champion: 37300,
     sky: "dusk",
     half: 9.5,
     // No-Grip on the way into a hairpin, through the middle of two turns, across an S-bend and out of the last sweeper.
@@ -309,7 +308,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 11,
     name: "Coast Control",
-    champion: 47600,
+    champion: 38200,
     sky: "dusk",
     half: 9.5,
     // Two downhill Engine-Off stretches, each fed by a Turbo pad; the first has a jump in it. A narrow turn closes the run.
@@ -347,7 +346,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 12,
     name: "Wall Rider",
-    champion: 43400,
+    champion: 37650,
     sky: "dusk",
     half: 9.5,
     // A left-hand wall ride, a big jump down the straight, a right-hand wall ride, then a narrow turn to the line.
@@ -381,7 +380,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 13,
     name: "Night Needle",
-    champion: 55300,
+    champion: 48000,
     sky: "night",
     half: 8,
     // Five needles, each narrower than the road before it: a flat-out S, No-Grip at Red Turbo speed,
@@ -434,7 +433,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 14,
     name: "Freefall",
-    champion: 54250,
+    champion: 52750,
     sky: "night",
     half: 9,
     // A climb to the summit, then down in five jumps: two drops off a pier and three ramps,
@@ -488,7 +487,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 15,
     name: "Final Gauntlet",
-    champion: 57050,
+    champion: 51350,
     sky: "night",
     half: 8.5,
     // Every element of the season: a loop, tight banked turns, No-Grip into a hairpin, a chicane, Red Turbo down

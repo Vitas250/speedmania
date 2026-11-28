@@ -35,6 +35,7 @@ top of each file, e.g. `TRACKS=8,14`).
 | `tyrecap`, `capland`, `straddle` | barrier tops: tyres on them, landing on them, driving off them |
 | `grassroll` | landing tilted on the grass (tyres must not sink) |
 | `rampedge`, `abut` | the bridge ramps on tracks 8, 14 and 15 |
+| `champion` | not a regression test: the champion-time driver, which sets each track's champion (medal) time; see its header |
 
 The lap test is chaotic at 500 km/h: a 1 cm different start can change a lap. Before calling a lap a regression, rerun
 it with a few `JIT` offsets (`JIT=0.01 TRACKS=14 node --import ./register.mjs laps_ev.mts`).

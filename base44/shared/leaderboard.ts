@@ -4,11 +4,11 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 // Champion time in milliseconds and checkpoint count per track.
 // Mirrors the game's track list: change both together when a track is re-timed or re-laid.
 export const TRACKS = {
-  1: [21300, 2], 2: [23350, 2], 3: [25500, 2],
-  4: [33900, 3], 5: [35150, 3], 6: [35450, 3],
-  7: [39400, 4], 8: [41800, 4], 9: [39450, 4],
-  10: [44100, 4], 11: [47600, 4], 12: [43400, 4],
-  13: [55300, 5], 14: [54250, 5], 15: [57050, 5],
+  1: [19350, 2], 2: [21400, 2], 3: [21850, 2],
+  4: [32050, 3], 5: [31350, 3], 6: [32550, 3],
+  7: [31850, 4], 8: [37350, 4], 9: [36250, 4],
+  10: [37300, 4], 11: [38200, 4], 12: [37650, 4],
+  13: [48000, 5], 14: [52750, 5], 15: [51350, 5],
 };
 
 /** Whoever is calling, signed in or not (then `user` is null), and the records and ghost files these functions reach for them. */
