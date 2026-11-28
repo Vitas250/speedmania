@@ -357,12 +357,6 @@ const DRIFT = {
   brakeGrace: 0.15,
 };
 /**
- * At very high speed a hard turn held long enough starts a gentle slide without the brake: steering more than `steer`, faster
- * than `from` (m/s, 470 km/h), for `after` seconds. Its angle stays narrow (`angle`, and up to `steerAngle` more at full lock)
- * and it lasts down to `hold` m/s, unless the brake is pressed in it: then it is a braked drift (DRIFT).
- */
-const SLIDE = { from: 130, hold: 118, steer: 0.9, after: 0.5, angle: 0.1, steerAngle: 0.06 };
-/**
  * The brakes take no more than this share of the tyres' grip, as a racing car's anti-lock brakes hold them: the rest still
  * steers the car while it brakes hard.
  */
@@ -450,16 +444,17 @@ export interface CarWorld {
   steered: number;
   /** How far into a drift the car is, 0 to 1 (see DRIFT). */
   drift: number;
-  /** Whether it is drifting, and how it started: with the brake, or at very high speed (SLIDE). */
-  drifting: "brake" | "speed" | null;
+  /**
+   * Whether it is drifting: a drift starts only with the brake. (A slide that started by itself on a hard turn at very high
+   * speed was taken out: half a second into a held turn it changed how sharply the car turned, with the keys unchanged.)
+   */
+  drifting: "brake" | null;
   /** Which way it drifts: the steering's side as it started, 1 or -1. */
   driftSide: number;
   /** The slip angle the drift swings the car to, in radians, before the steering narrows it (see DRIFT). */
   driftAngle: number;
   /** How fast the drift is fading out, a second: let go, or caught by steering the other way. */
   driftOff: number;
-  /** How long the car has been turned hard at very high speed, in seconds (see SLIDE). */
-  slideTime: number;
   /** How long ago the brake was last down, and the steering last turned enough to start a drift and to which side; how long a
    * drift's steering has been let go. In seconds (see DRIFT's `grace`). */
   braked: number;
@@ -614,7 +609,6 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
     driftSide: 1,
     driftAngle: 0,
     driftOff: DRIFT.off,
-    slideTime: 0,
     braked: Infinity,
     turned: Infinity,
     turnSide: 1,
@@ -663,7 +657,7 @@ export function placeCar(w: CarWorld, body: CarBody) {
   w.chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
   // Put down afresh: in the gear for its speed, not drifting.
   w.gear = gearFor(Math.hypot(body.vx, body.vy, body.vz) * 3.6);
-  w.shifting = w.drift = w.slideTime = w.trim2 = w.strain = w.letGo = 0;
+  w.shifting = w.drift = w.trim2 = w.strain = w.letGo = 0;
   w.braked = w.turned = Infinity;
   w.scraping = false;
   w.drifting = null;
@@ -739,6 +733,35 @@ function shiftGears(w: CarWorld, kmh: number) {
 }
 
 /** The engine's drive at full throttle at a speed (m/s), as acceleration (see ENGINE). */
+/**
+ * What touching a side wall costs the car's speed, on top of the wall's own drag where it touches (walls.ts DRAG), and taken
+ * off the whole car (not at the touch, where it would also spin it):
+ *  - a hit, by how hard the car came into the wall: for every m/s it was heading into it (beyond `from`), `cost` m/s of its
+ *    speed along the wall. The wall alone barely slowed a car bumping it at a shallow angle at speed: it swung the car
+ *    parallel to itself in a few hundredths of a second, too short for its drag to tell;
+ *  - sliding along it, `scrape` times how hard the wall pushes the car off it, as a drag. With the wall's drag alone, a car
+ *    riding a wall round a bend at full throttle lost next to nothing, and was faster than one driving the bend clean.
+ * Clean driving never touches a wall, so neither changes it.
+ */
+const HIT = { cost: 0.25, from: 1, scrape: 0.2 };
+const hitNormal = new THREE.Vector3(),
+  hitSlide = new THREE.Vector3();
+function wallHit(w: CarWorld, before: { x: number; y: number; z: number }) {
+  if (!w.wall.touching) return;
+  hitNormal.copy(w.wall.push);
+  const pushed = hitNormal.length();
+  if (pushed < 1e-6) return;
+  hitNormal.multiplyScalar(1 / pushed);
+  const into = -(before.x * hitNormal.x + before.y * hitNormal.y + before.z * hitNormal.z);
+  const now = w.chassis.linvel();
+  hitSlide.set(now.x, now.y, now.z).addScaledVector(hitNormal, -(now.x * hitNormal.x + now.y * hitNormal.y + now.z * hitNormal.z));
+  const sliding = hitSlide.length();
+  if (sliding < 1e-3) return;
+  // In m/s off the speed along the wall: the hit's, and the scrape's (the wall's push this step is an impulse).
+  const off = HIT.cost * Math.max(0, into - HIT.from) + (HIT.scrape * pushed) / MASS,
+    cut = (Math.min(sliding, off) * MASS) / sliding;
+  w.chassis.applyImpulse({ x: -hitSlide.x * cut, y: -hitSlide.y * cut, z: -hitSlide.z * cut }, true);
+}
 const topUp = new THREE.Vector3(),
   topWay = new THREE.Vector3(),
   topQuat = new THREE.Quaternion();
@@ -768,14 +791,12 @@ function driveOnTop(w: CarWorld, accel: number, brake: number, speedBefore: numb
 const engineDrive = (speed: number) => Math.min(ENGINE.traction, ENGINE.power / Math.max(speed, 1));
 
 /**
- * Whether the car starts, holds or ends a drift this step (see DRIFT and SLIDE), and how far into it it is. Only on the ground:
+ * Whether the car starts, holds or ends a drift this step (see DRIFT), and how far into it it is. Only on the ground:
  * in the air a drift holds as it is, and lands with the car.
  */
 function steerDrift(w: CarWorld, steer: number, brake: number, speed: number, grounded: boolean, slip: number) {
   const dt = STEP;
   if (grounded) {
-    // Turned hard at very high speed, for long enough: a slide, without the brake.
-    w.slideTime = !w.drifting && speed > SLIDE.from && Math.abs(steer) > SLIDE.steer ? w.slideTime + dt : 0;
     // The brake and the steering, each just now or a moment ago (see DRIFT's `grace`).
     w.braked = brake > 0 ? 0 : w.braked + dt;
     if (Math.abs(steer) > DRIFT.steer) {
@@ -784,13 +805,12 @@ function steerDrift(w: CarWorld, steer: number, brake: number, speed: number, gr
     } else w.turned += dt;
     // Still steered (more than `release`) the way it turned: a driver who has let go of the steering means to go straight.
     const braking = w.braked <= DRIFT.brakeGrace && w.turned <= DRIFT.grace && steer * w.turnSide > DRIFT.release;
-    const start = braking && speed > DRIFT.from ? "brake" : w.slideTime > SLIDE.after ? "speed" : null;
+    const start = braking && speed > DRIFT.from ? "brake" : null;
     if (!w.drifting && start) {
       w.drifting = start;
       w.driftSide = Math.sign(steer);
       w.letGo = 0;
-      w.driftAngle = Math.max(start === "speed" ? SLIDE.angle : DRIFT.start, w.drift * w.driftAngle);
-      w.slideTime = 0;
+      w.driftAngle = Math.max(DRIFT.start, w.drift * w.driftAngle);
     }
     if (w.drifting) {
       if (brake > 0) w.drifting = "brake";
@@ -799,16 +819,11 @@ function steerDrift(w: CarWorld, steer: number, brake: number, speed: number, gr
       if (into < -DRIFT.counter) {
         w.drifting = null;
         w.driftOff = DRIFT.cut;
-      } else if ((w.letGo = into < DRIFT.release ? w.letGo + dt : 0) > DRIFT.grace || speed < (w.drifting === "brake" ? DRIFT.hold : SLIDE.hold)) {
+      } else if ((w.letGo = into < DRIFT.release ? w.letGo + dt : 0) > DRIFT.grace || speed < DRIFT.hold) {
         w.drifting = null;
         w.driftOff = DRIFT.off;
       } else {
-        const toward =
-            w.drifting === "speed"
-              ? SLIDE.angle + SLIDE.steerAngle * Math.min(1, into)
-              : brake > 0
-                ? DRIFT.most
-                : DRIFT.least + DRIFT.steerAngle * Math.min(1, into),
+        const toward = brake > 0 ? DRIFT.most : DRIFT.least + DRIFT.steerAngle * Math.min(1, into),
           rate = (brake > 0 ? DRIFT.grow : DRIFT.relax) * dt;
         w.driftAngle += Math.max(-rate, Math.min(rate, toward - w.driftAngle));
       }
@@ -1160,6 +1175,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   const turning = chassis.angvel();
   spinBefore.set(turning.x, turning.y, turning.z);
   pushOffWalls(track, chassis, RIDE, MASS, w.inertia, body.s, body.free ? NaN : body.lat, w.wall);
+  wallHit(w, velocity);
   // Tyres on a wall's top drive too, beside any wheels on the road or the grass: a car hanging half off a barrier pushes with both.
   driveOnTop(w, accel, brake, speedBefore, dt);
   // Fast and sliding on its body, Rapier steps the car in shorter pieces (see SUBSTEP).

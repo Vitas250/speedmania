@@ -1,6 +1,11 @@
-track 1: touching
-track 2: touching
-track 3: touching
+track 1:
+  s280 R-320 100 inside: mean 7.7cm worst 4.2cm GAP8cm
+track 2:
+  s240 R300 100 inside: mean 8.5cm worst 7.5cm GAP9cm
+  s920 R-280 100 inside: mean 8.0cm worst 3.1cm GAP8cm
+  s1700 R340 100 inside: mean 8.1cm worst 7.3cm GAP8cm
+track 3:
+  s240 R-260 100 inside: mean 7.9cm worst 5.6cm GAP8cm
 track 4: touching
 track 5: touching
 track 6: touching
@@ -8,9 +13,11 @@ track 7: touching
 track 8: touching
 track 9: touching
 track 10: touching
-track 11: touching
+track 11:
+  s1120 R0 250 inside: mean 0.8cm worst -13.1cm IN13cm
 track 12: touching
 track 13: touching
-track 14: touching
+track 14:
+  s1560 R150 100 outside: mean 7.4cm worst 4.0cm GAP7cm
 track 15: touching
-0/340 flagged; touching gap median 1.3cm, 90% 3.3cm
+7/340 flagged; touching gap median 1.7cm, 90% 4.6cm

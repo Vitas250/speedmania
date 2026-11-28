@@ -1,0 +1,9 @@
+300 km/h steer 0.6: path turns 38.0 / 37.6 / 37.3 / 36.9 / 36.6 / 35.9 / 35.3 °/s at 0.2/0.4/0.6/0.8/1.0/1.5/2.0 s; slide from never; rises 0.0 °/s after settling
+300 km/h steer 1: path turns 62.3 / 62.7 / 62.1 / 61.6 / 61.1 / 60.0 / 58.9 °/s at 0.2/0.4/0.6/0.8/1.0/1.5/2.0 s; slide from never; rises 0.0 °/s after settling
+420 km/h steer 0.6: path turns 31.7 / 31.6 / 31.4 / 31.3 / 31.1 / 30.8 / 30.5 °/s at 0.2/0.4/0.6/0.8/1.0/1.5/2.0 s; slide from never; rises 0.0 °/s after settling
+420 km/h steer 1: path turns 54.0 / 52.6 / 52.4 / 52.1 / 51.9 / 51.4 / 50.8 °/s at 0.2/0.4/0.6/0.8/1.0/1.5/2.0 s; slide from never; rises 0.0 °/s after settling
+480 km/h steer 0.6: path turns 29.4 / 29.2 / 29.1 / 29.0 / 28.9 / 28.7 / 28.5 °/s at 0.2/0.4/0.6/0.8/1.0/1.5/2.0 s; slide from never; rises 0.0 °/s after settling
+480 km/h steer 1: path turns 49.4 / 48.7 / 48.6 / 48.4 / 48.2 / 47.9 / 47.5 °/s at 0.2/0.4/0.6/0.8/1.0/1.5/2.0 s; slide from never; rises 0.0 °/s after settling
+540 km/h steer 0.6: path turns 27.3 / 27.2 / 27.2 / 27.1 / 27.0 / 26.9 / 26.7 °/s at 0.2/0.4/0.6/0.8/1.0/1.5/2.0 s; slide from never; rises 0.0 °/s after settling
+540 km/h steer 1: path turns 45.8 / 45.4 / 45.3 / 45.2 / 45.1 / 44.8 / 44.6 °/s at 0.2/0.4/0.6/0.8/1.0/1.5/2.0 s; slide from never; rises 0.0 °/s after settling
+worst rise of a held turn after settling: 0.0 °/s
