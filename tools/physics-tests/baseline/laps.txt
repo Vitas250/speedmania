@@ -5,11 +5,11 @@ track 4 : 29.3s top 523 crashes0
 track 5 : 31.1s top 508 crashes0 slides1
 track 6 : 33.6s top 495 crashes3(max107kmh)
 track 7*: 32.1s top 589 crashes0
-track 8 : 47.7s top 521 crashes0 slides1
+track 8 : 41.9s top 521 crashes0 slides1
 track 9*: 35.1s top 557 crashes0 slides1
 track 10 : 35.6s top 587 crashes0
 track 11 : 37.1s top 542 crashes0 slides1
 track 12*: 37.3s top 551 crashes0 slides1
 track 13 : 46.0s top 565 crashes0
 track 14 : DNF@2913/5800 top 554 crashes3(max307kmh) FLIPS8
-track 15*: DNF@3646/5406 top 526 crashes2(max78kmh) FLIPS1
+track 15*: DNF@5403/5406 top 526 crashes2(max76kmh) FLIPS2
