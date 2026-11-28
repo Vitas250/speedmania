@@ -1,0 +1,1 @@
+0/24 drops where the steering turns a leaning car; worst 0.0 rad/s

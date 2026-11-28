@@ -8,7 +8,7 @@ export const TRACKS = {
   4: [32050, 3], 5: [31350, 3], 6: [32550, 3],
   7: [31850, 4], 8: [37350, 4], 9: [36250, 4],
   10: [37300, 4], 11: [38200, 4], 12: [37650, 4],
-  13: [48000, 5], 14: [52750, 5], 15: [51350, 5],
+  13: [48000, 5], 14: [52950, 5], 15: [51350, 5],
 };
 
 /** Whoever is calling, signed in or not (then `user` is null), and the records and ghost files these functions reach for them. */

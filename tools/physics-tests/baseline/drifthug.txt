@@ -18,7 +18,7 @@ track 11: 7 curves, clean
 track 12: 3 curves, clean
 track 13: 13 curves, clean
 track 14: 6 curves
-  s1560 R150 220 inside: wall 476cm under 9cm lean 66° touch 1.0s min 69 IN-WALL476cm IN-ROAD9cm LEAN66°
+  s1560 R150 220 inside: wall 679cm under 9cm lean 61° touch 0.8s min 83 IN-WALL679cm IN-ROAD9cm LEAN61°
   s1560 R150 220 outside: wall 14cm under 12cm lean 4° touch 2.2s min 0 IN-WALL14cm IN-ROAD12cm
   s1560 R150 320 inside: wall 0cm under 12cm lean 3° touch 1.4s min 0 IN-ROAD12cm
   s1560 R150 320 outside: wall 14cm under 14cm lean 4° touch 2.2s min 0 IN-WALL14cm IN-ROAD14cm

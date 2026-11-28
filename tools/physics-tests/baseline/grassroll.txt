@@ -1,4 +1,4 @@
-roll 60° spin 0 300 km/h from 0.5 m: tyres sank up to 13 cm into the grass; after touching, rose up to 0.1 m/s (0 bounces)  <<<
-roll 80° spin 2 100 km/h from 0.5 m: tyres sank up to 11 cm into the grass; after touching, rose up to 0.0 m/s (0 bounces)  <<<
+roll 60° spin 0 300 km/h from 0.5 m: tyres sank up to 13 cm into the grass; after touching, rose up to 16.1 m/s (1 bounces)  <<<
+roll 80° spin 2 100 km/h from 0.5 m: tyres sank up to 11 cm into the grass; after touching, rose up to 0.2 m/s (0 bounces)  <<<
 roll 80° spin 0 300 km/h from 0.5 m: tyres sank up to 8 cm into the grass; after touching, rose up to 2.7 m/s (1 bounces)  <<<
 3/32 grass landings flagged

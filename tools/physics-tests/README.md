@@ -2,7 +2,7 @@
 
 Headless scripts that drive the Rapier car (`src/engine/threejs/game/rapier/`) through the real tracks with Node, no
 browser. They are the acceptance test for any physics change, and for the Godot port (`docs/physics-spec.md`,
-"Reference results"). `baseline/` holds their output for commit `889de32`.
+"Reference results"). `baseline/` holds their output for the current physics.
 
 Run everything (a few minutes, from the repo root):
 
@@ -34,6 +34,7 @@ top of each file, e.g. `TRACKS=8,14`).
 | `drifthug` | drifts along every curve's walls |
 | `tyrecap`, `capland`, `straddle` | barrier tops: tyres on them, landing on them, driving off them |
 | `grassroll` | landing tilted on the grass (tyres must not sink) |
+| `tiltsteer` | a car coming down on its side or tail: the steering must not turn it while it leans past 45° |
 | `rampedge`, `abut` | the bridge ramps on tracks 8, 14 and 15 |
 | `champion` | not a regression test: the champion-time driver, which sets each track's champion (medal) time; see its header |
 

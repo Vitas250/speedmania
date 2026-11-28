@@ -612,7 +612,7 @@ left = grip > 0 ? sideGrip / grip : 1
 11. If `grounded || body.touching`: `body.locked = false`. If grounded: `airTime = 0`. `body.braking = pressed`.
 12. `cutTyres` (5.5); `levelSuspension(grounded ? speedBefore : 0)` (6.4); `vehicle.updateVehicle(STEP)` (6.3);
     `markSkids` (12).
-13. `spinBefore = angvel` (before walls). `pushOffWalls` (9). If `!grounded`: `driveOnTop` (9.3).
+13. `spinBefore = angvel` (before walls). `pushOffWalls` (9). `driveOnTop` (9.3).
 14. `pieces` (10.1); `energyBefore`, `heightBefore`; `world.step()` `pieces` times at `STEP/pieces`; `keepEnergy` (10.2);
     `w.scraping = bodyOnGround()`.
 15. If `(grounded || (!body.free && body.y - ground(body.s, body.lat) < 0.6)) && speedBefore > ARCADE.from`:
@@ -1076,6 +1076,26 @@ banks; their push would roll the car over). The tyres' turning before the walls 
 
 ---
 
+### 8.7 Leaning off the road (`LEANING = { on: 20, over: 45 }`)
+
+`upright` = how upright the car stands, 0..1: with `level = carUp · groundUp` (groundUp = `roadUp(s, lat)` on the road,
+`(0,1,0)` off it), `upright = clamp((level − cos 45°) / (cos 20° − cos 45°), 0, 1)`. Computed once per step, before the
+drive. It scales everything the game does through tyres standing on the road:
+
+- the grip budget: `grip = GRIP · held · upright / MASS` (7.8), so the drive and brakes;
+- each wheel's friction slip: `slips[i] · upright`, where `slips[i]` is what the drive sets (7.10). Off the wheels, the
+  friction slip is still set to `slips[i] · upright` every step, so a car coming down leaning touches with leaning grip;
+- the steering's hold on the turn (7.14): `steering = arcade · steered · min(1, grips/0.5)² · upright`;
+- anti-roll and anti-pitch (8.5): `planted · upright` in place of `planted`;
+- keepUpright (8.6): called with `planted · upright`.
+
+Upright (within 20°) nothing changes. Past 45°, a car on its side or tail is turned and righted only by what it lies on.
+Without this, the steering turned a car on its side about its own up (pointing across the road: it rolled it), and a tyre
+on its edge, pressed hard into the road on touchdown, gripped as if upright and threw the car round (a 500 km/h arch hit on
+track 15: the car bounced off correctly, then swung itself round and flipped). Test: `tiltsteer` (0 / 24).
+
+`driveOnTop` (9.3) runs every step, also with wheels down: a car hanging half off a barrier drives with both.
+
 ## 9. Walls (analytic)
 
 The side walls' faces and their tops are worked out against their true shape (the road's edge at `±half(s)` in the
@@ -1537,7 +1557,7 @@ over several start offsets.
 | `outside` | 0 / 270 |
 | `loopalong` / `loopout` | 0 / 48, 0 / 256 |
 | `gatehit` | 0 / 1008 |
-| `landall2` | 11 / 450 landings flagged |
+| `landall2` | 9 / 450 landings flagged |
 | `roam` | 0 / 600 flagged (271 runs hit something hard) |
 | `online` | 0 / 350 wrong, 0 onRoad mismatches |
 | `wrstart` | 0 speed reversals > 1 m/s; highest 0.05 m above the road |
@@ -1547,6 +1567,7 @@ over several start offsets.
 | `capland` | 24 / 32 wall-top landings flagged (this test flags any throw, roll or spin; see baseline for each) |
 | `straddle` | half on a barrier (`off0.3`): drives off in most runs, 13-100 km/h after 3 s; fully beached (`off0.6`) on one side drives off, on the other it stands on its tail (stuck, as a real car would be) |
 | `grassroll` | 3 / 32 tilted grass landings flagged; tyres sink at most a few cm while leaning |
+| `tiltsteer` | 0 / 24: no steering effect on a car leaning past 45° |
 | `rampedge` | the car always lands on the grass outside the ramp, never inside it; 4 runs end under the bridge where it stands high on pillars (open there by design) |
 | `scrape` | per track, speed (mean / end, km/h) and wall-touch share; see baseline |
 

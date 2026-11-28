@@ -433,7 +433,7 @@ export const TRACKS: TrackDef[] = [
   {
     id: 14,
     name: "Freefall",
-    champion: 52750,
+    champion: 52950,
     sky: "night",
     half: 9,
     // A climb to the summit, then down in five jumps: two drops off a pier and three ramps,

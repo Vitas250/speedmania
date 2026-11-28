@@ -51,6 +51,15 @@ const ANTI_ROLL = 12,
  */
 const HOLD = { load: 0.5, slow: 12, fast: 25 };
 /**
+ * The tyres' grip, the drive, the steering's hold on the car's turning, the anti-roll bars and the wall's push kept from tipping
+ * it all act through tyres standing on the road. Leaning off the road's angle by more than `on` degrees (on its side or its
+ * tail, after a crash), they let go, gone by `over`: a car on one wheel and its side is turned and righted only by what it lies
+ * on, as a real one is. Held on there, the steering turned a car on its side about its own up, which points across the road
+ * (it rolled it over), and a tyre on its edge, pressed hard into the road as the car came down, gripped it as if upright and
+ * threw it round.
+ */
+const LEANING = { on: 20, over: 45 };
+/**
  * The air on a flying car: at AIR_SPEED (m/s, about 300 km/h) it swings the nose toward the way the car is flying with
  * AIR_SWING (radians a second, a second, per radian off), settling in about a second; slower, less, with the square of speed.
  */
@@ -147,6 +156,17 @@ function cutTyres(w: CarWorld, body: CarBody) {
       tyre.collider.setShape(tyre.shapes[level]);
       tyre.level = level;
     }
+}
+/** How upright the car stands, 0 to 1 (see LEANING): its up against the road's up on the road, the ground's off it. */
+function uprightness(w: CarWorld, body: CarBody) {
+  const r = w.chassis.rotation();
+  tyreQuat.set(r.x, r.y, r.z, r.w);
+  if (onRoad(w.track, body)) roadUp(w.track, body.s, body.lat, tyreUp);
+  else tyreUp.set(0, 1, 0);
+  const level = tyreSide.set(0, 1, 0).applyQuaternion(tyreQuat).dot(tyreUp),
+    on = Math.cos((LEANING.on * Math.PI) / 180),
+    over = Math.cos((LEANING.over * Math.PI) / 180);
+  return Math.max(0, Math.min(1, (level - over) / (on - over)));
 }
 /** The floor's bottom and top above the bottom of the wheels: up to the outline's lowest point. */
 const FLOOR_LOW = CAR_FLOOR.low,
@@ -417,6 +437,8 @@ export interface CarWorld {
   /** The car's body, and its turning inertia about its own axes. */
   shell: Collider;
   tyres: Tyre[];
+  /** Each tyre's grip as the drive last set it, before its share for how far the car leans (see LEANING). */
+  slips: number[];
   /** How far a tyre on its edge holds its tread's middle up, a share of its half width (see cutTyres). */
   edge: number;
   inertia: { x: number; y: number; z: number };
@@ -581,6 +603,7 @@ export function buildWorld(R: Rapier, track: Track): CarWorld {
     track,
     shell,
     tyres,
+    slips: WHEELS.map(() => GRIP),
     edge: 0,
     inertia,
     wall: { touching: false, onTop: false, push: new THREE.Vector3(), tread: 0, treadUp: new THREE.Vector3() },
@@ -720,7 +743,7 @@ const topUp = new THREE.Vector3(),
   topWay = new THREE.Vector3(),
   topQuat = new THREE.Quaternion();
 /**
- * A car off its wheels' rays with its tyres on a wall's top (see walls.ts TREAD) drives along it, as on the road: the engine
+ * A car with its tyres on a wall's top (see walls.ts TREAD) drives along it, as on the road: the engine
  * and the brakes, as much as the tyres' grip on the top (GRIP times how hard it presses them) can put down, along its nose
  * over the top. A car resting with its tyres on a barrier drives off it.
  */
@@ -901,7 +924,8 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   const along = velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z;
   let wheelsDown = 0;
   for (let i = 0; i < WHEELS.length; i++) if (vehicle.wheelIsInContact(i)) wheelsDown++;
-  const grounded = wheelsDown > 0;
+  const grounded = wheelsDown > 0,
+    upright = uprightness(w, body);
   // Each tyre's grip on what it stands on (see SURFACE), and all four's together, by how hard each is pressed.
   let load = 0,
     held = 0,
@@ -973,7 +997,8 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     // set to it) and turns it.
     // On a slippery surface, as much less as it grips (see SURFACE).
     // Braking, no more than ABS of it: the rest steers.
-    const grip = (GRIP * held) / MASS,
+    // A tyre leaning over on its edge has next to none of its grip (see LEANING).
+    const grip = (GRIP * held * upright) / MASS,
       most = grip * dt,
       change = Math.max(-most * (brake > 0 && along > 1 ? ABS : 1), Math.min(most, v - along)),
       push = (change - drag) * MASS;
@@ -1003,7 +1028,10 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     sideGrip = Math.sqrt(Math.max(0, grip * grip - used * used));
     // Each tyre sideways: what is left of its grip on its own surface; drifting, they hand the car over to the slide.
     const left = grip > 0 ? sideGrip / grip : 1;
-    for (let i = 0; i < WHEELS.length; i++) vehicle.setWheelFrictionSlip(i, GRIP * surface[i] * left * (1 - w.drift * (1 - DRIFT.keep)));
+    for (let i = 0; i < WHEELS.length; i++) {
+      w.slips[i] = GRIP * surface[i] * left * (1 - w.drift * (1 - DRIFT.keep));
+      vehicle.setWheelFrictionSlip(i, w.slips[i] * upright);
+    }
     // The grip left for turning follows the brakes and the drive over a moment, not at once: let go of the brakes in a turn,
     // and the car takes the turn up smoothly.
     w.sideGrip += (sideGrip - w.sideGrip) * (1 - Math.exp(-GRIP_EASE * dt));
@@ -1019,6 +1047,8 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   } else {
     w.pathKnown = false;
     w.trim2 = w.strain = 0;
+    // Coming down leaning over, its tyres touch with only as much of their grip as they have on their edges.
+    for (let i = 0; i < WHEELS.length; i++) vehicle.setWheelFrictionSlip(i, w.slips[i] * upright);
   }
   w.shifting = Math.max(0, w.shifting - dt);
   // Steering: the car turns at the game's own rate for its speed, as the game's first physics turned it (an arcade racer's
@@ -1082,7 +1112,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
     w.steered += ((wallFacing(w, wallNormal) ? 0 : 1) - w.steered) * (1 - Math.exp(-STEER_BACK * dt));
     // On ice (a No-Grip patch) the steering barely holds the car's turning: a car set turning keeps turning, until steered
     // the other way, and the tyres, barely biting, take it round. On grass and asphalt it holds it.
-    const steering = arcade * w.steered * Math.min(1, grips / 0.5) ** 2;
+    const steering = arcade * w.steered * Math.min(1, grips / 0.5) ** 2 * upright;
     const change = (turnTo - around) * share * steering;
     let x = spin.x + up.x * change,
       y = spin.y + up.y * change,
@@ -1096,7 +1126,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
       // How far the car leans off the road's angle, about its own nose (positive: it should turn that way to sit level).
       const lean = lever.crossVectors(up, normal).dot(forward),
         rolling = x * forward.x + y * forward.y + z * forward.z,
-        fix = (lean * ROLL_SPRING - rolling) * (1 - Math.exp(-ANTI_ROLL * share * planted * dt));
+        fix = (lean * ROLL_SPRING - rolling) * (1 - Math.exp(-ANTI_ROLL * share * planted * upright * dt));
       x += forward.x * fix;
       y += forward.y * fix;
       z += forward.z * fix;
@@ -1106,7 +1136,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
         side.crossVectors(up, forward);
         const tilt = lever.crossVectors(up, normal).dot(side),
           pitching = x * side.x + y * side.y + z * side.z,
-          level = (tilt * PITCH_SPRING - pitching) * (1 - Math.exp(-ANTI_PITCH * share * planted * dt));
+          level = (tilt * PITCH_SPRING - pitching) * (1 - Math.exp(-ANTI_PITCH * share * planted * upright * dt));
         x += side.x * level;
         y += side.y * level;
         z += side.z * level;
@@ -1130,7 +1160,8 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   const turning = chassis.angvel();
   spinBefore.set(turning.x, turning.y, turning.z);
   pushOffWalls(track, chassis, RIDE, MASS, w.inertia, body.s, body.free ? NaN : body.lat, w.wall);
-  if (!grounded) driveOnTop(w, accel, brake, speedBefore, dt);
+  // Tyres on a wall's top drive too, beside any wheels on the road or the grass: a car hanging half off a barrier pushes with both.
+  driveOnTop(w, accel, brake, speedBefore, dt);
   // Fast and sliding on its body, Rapier steps the car in shorter pieces (see SUBSTEP).
   const pieces = w.scraping ? Math.min(SUBSTEP.most, Math.max(1, Math.ceil((speedBefore * dt) / SUBSTEP.length))) : 1;
   const energyBefore = motionEnergy(w),
@@ -1141,7 +1172,7 @@ export function stepCarWorld(w: CarWorld, body: CarBody, steer: number, accel: n
   keepEnergy(w, energyBefore, heightBefore);
   w.scraping = bodyOnGround(w);
   // On its wheels, or just off them: a car flying into a wall from a jump is the wall's to tumble.
-  if ((grounded || (!body.free && body.y - track.ground(body.s, body.lat) < 0.6)) && speedBefore > ARCADE.from) keepUpright(w, spinBefore, planted);
+  if ((grounded || (!body.free && body.y - track.ground(body.s, body.lat) < 0.6)) && speedBefore > ARCADE.from) keepUpright(w, spinBefore, planted * upright);
   readCar(w, body);
 
   // What the step did, for the sounds, effects and race.
