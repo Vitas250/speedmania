@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ROAD_BLUE } from "./palette.ts";
 import { type Span, type Track, type TrackPoint } from "./track.ts";
 import { roadRows } from "./roadRows.ts";
 import { createEndWalls } from "./endWalls.ts";
@@ -114,7 +115,7 @@ function merge(parts: THREE.BufferGeometry[]) {
   return merged;
 }
 
-const BLUE = 0x1f5fd6,
+const BLUE = ROAD_BLUE,
   NAVY = 0x16264a,
   RED = 0xe8483f,
   // The white painted on the asphalt: 8% under pure white, so the grain shows through it.

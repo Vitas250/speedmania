@@ -831,8 +831,10 @@ function steerDrift(w: CarWorld, steer: number, brake: number, speed: number, gr
   }
   w.drift += ((w.drifting ? 1 : 0) - w.drift) * (1 - Math.exp(-(w.drifting ? DRIFT.on : w.driftOff) * dt));
   // Fading out, the slide hands the car back to the tyres no faster than it comes back into line: with its tail still out,
-  // tyres biting at once would snap its path round to its nose.
-  if (!w.drifting && w.drift > 0) w.drift = Math.max(w.drift, Math.min(1, Math.abs(slip) / DRIFT.aligned));
+  // tyres biting at once would snap its path round to its nose. Only going forward: reversing, the car's path runs the other
+  // way from its nose, which read as a slide half a turn wide and held a drift that had not finished fading for good (it
+  // weakened the brakes that reverse the car and scrubbed its speed: after a drift into a wall the car reversed at a crawl).
+  if (!w.drifting && w.drift > 0 && speed > 1 && Math.abs(slip) < Math.PI / 2) w.drift = Math.max(w.drift, Math.min(1, Math.abs(slip) / DRIFT.aligned));
   if (w.drift < 1e-3 && !w.drifting) w.drift = 0;
 }
 
