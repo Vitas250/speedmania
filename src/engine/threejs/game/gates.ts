@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ROAD_BLUE } from "./palette.ts";
 import type { SkyName } from "./track.ts";
 import { FOOT_H, buildGateGeometry, buildPiers, type GateGeometry } from "./gateShape.ts";
 import { backWordGeometry, gateWord } from "./gateText.ts";
@@ -161,7 +162,9 @@ export function createGateKit(sky: SkyName, anisotropy = 1) {
     ]),
   ) as Record<GateKind, THREE.MeshStandardMaterial>;
   const backShapes = new Map<string, THREE.BufferGeometry>();
-  const lights = { start: glowMaterial(GLOWS.start), checkpoint: glowMaterial(GLOWS.checkpoint), finish: glowMaterial(GLOWS.finish) };
+  const lights = { start: glowMaterial(GLOWS.start), checkpoint: glowMaterial(GLOWS.checkpoint), finish: glowMaterial(GLOWS.finish) },
+    // A cleared checkpoint's lights: the road's blue (palette.ts; they took the start arch's green).
+    cleared = glowMaterial(ROAD_BLUE);
   const shapes = new Map<number, GateGeometry>();
 
   /** One arch of a kind over road `half` metres wide each side, its road `drop` metres over the ground. */
@@ -193,9 +196,9 @@ export function createGateKit(sky: SkyName, anisotropy = 1) {
     if (drop > 0.4) add(buildPiers(parts.size, drop), navy);
     return {
       group,
-      /** A checkpoint's lights turn green once it is cleared. */
+      /** A checkpoint's lights turn the road's blue once it is cleared. */
       setPassed(passed: boolean) {
-        glowing.material = passed ? lights.start : lights[kind];
+        glowing.material = passed ? cleared : lights[kind];
       },
     };
   }
