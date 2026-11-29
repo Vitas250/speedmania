@@ -1,16 +1,18 @@
 import * as THREE from "three";
 import { KERB, type Span, type Track } from "./track.ts";
 import { gridSweep } from "./roadSweep.ts";
-import { DEFAULT_BRIGHT, PRIMARY, ROAD, ROAD_LINES } from "./palette.ts";
-import { FINE_LINES, FINE_LINES_NORMAL } from "./fineLines.ts";
+import { DEFAULT_BRIGHT, PRIMARY } from "./palette.ts";
+import { reflectionsOnly } from "./asphalt.ts";
+import { addLampPools } from "./lampPools.ts";
+import { FINE_LINES, FINE_LINES_NORMAL, fineLineShade } from "./fineLines.ts";
 
 /**
- * The turbo pads: one kind, the default colour at 80% over the road (its fine lines show through) with chevrons in the
- * default bright colour (palette.ts). The kerbs along a pad keep the default colour.
+ * The turbo pads: one kind, solid default colour with chevrons in the default bright colour (palette.ts), with the fine
+ * lines. The kerbs along a pad keep the default colour. Lit exactly as the road is (no sky fill, the floodlights' pools),
+ * so no lighter or darker halo shows where pad and road meet.
  */
 const PAD = PRIMARY,
-  ARROWS = DEFAULT_BRIGHT,
-  PAD_OPACITY = 0.8;
+  ARROWS = DEFAULT_BRIGHT;
 // Painted markings lie on the road surface; the offset keeps them from flickering against it.
 const FLUSH = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
 
@@ -21,8 +23,6 @@ const FLUSH = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits
 const FRAGMENT_HEAD = /* glsl */ `
 uniform vec3 turboBase;
 uniform vec3 turboMark;
-uniform vec3 uRoad;
-uniform vec3 uRoadLines;
 varying vec4 vTurbo;
 ${FINE_LINES}
 // One row of chevrons every PERIOD metres: two double chevrons side by side, tips forward.
@@ -51,15 +51,9 @@ float turboChevrons(vec4 t) {
 
 const FRAGMENT_COLOR = /* glsl */ `
 #include <color_fragment>
-{
-  // The road under the pad, worked out here on the same coordinates, so the pad lies over it at 80% without being see-through.
-  vec3 under = fineRoad(vTurbo.xy, uRoad, uRoadLines);
-  vec3 pad = mix(under, turboBase, ${PAD_OPACITY.toFixed(2)});
-  // The chevrons: solid, with the strips' light shading of the fine lines.
-  float fade = fineLineFade(vTurbo.xy);
-  vec3 mark = turboMark * mix(0.92, 0.8 + 0.2 * fineLine(vTurbo.x), fade);
-  diffuseColor.rgb = mix(pad, mark, turboChevrons(vTurbo));
-}
+diffuseColor.rgb = mix(turboBase, turboMark, turboChevrons(vTurbo));
+// The fine lines (fineLines.ts), as on the strips.
+${fineLineShade("vTurbo.xy")}
 `;
 
 // The ribs catch the light.
@@ -76,15 +70,11 @@ function turboMaterial(base: number, mark: number, envMap: THREE.Texture) {
     metalness: 0,
     envMap,
     envMapIntensity: 0.6,
-    emissive: base,
-    emissiveIntensity: 0.12,
     ...FLUSH,
   });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.turboBase = { value: new THREE.Color(base) };
     shader.uniforms.turboMark = { value: new THREE.Color(mark) };
-    shader.uniforms.uRoad = { value: new THREE.Color(ROAD) };
-    shader.uniforms.uRoadLines = { value: new THREE.Color(ROAD_LINES) };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec4 turboUv;\nvarying vec4 vTurbo;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvTurbo = turboUv;");
@@ -92,6 +82,8 @@ function turboMaterial(base: number, mark: number, envMap: THREE.Texture) {
       .replace("#include <common>", "#include <common>\n" + FRAGMENT_HEAD)
       .replace("#include <color_fragment>", FRAGMENT_COLOR)
       .replace("#include <normal_fragment_maps>", FRAGMENT_NORMAL);
+    reflectionsOnly(shader);
+    addLampPools(shader);
   };
   material.customProgramCacheKey = () => "turbo-grating";
   return material;
@@ -131,7 +123,7 @@ function padMesh(track: Track, spans: Span[], material: THREE.Material) {
   return mesh;
 }
 
-/** Every turbo pad alike, the tracks' Red Turbo pads too: default at 80% over the road with default bright chevrons, kerb to kerb. */
+/** Every turbo pad alike, the tracks' Red Turbo pads too: default with default bright chevrons, kerb to kerb. */
 export function createTurboPads(track: Track, envMap: THREE.Texture) {
   const group = new THREE.Group();
   const pads = [...track.turbos, ...track.redTurbos].sort((a, b) => a.s0 - b.s0);
