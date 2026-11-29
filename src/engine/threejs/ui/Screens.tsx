@@ -280,10 +280,6 @@ export function SettingsFields({ facts, actions }: ScreenProps) {
         <Choice<Quality> options={["low", "medium", "high"]} value={settings.quality} onPick={(quality) => actions.setSettings({ quality })} />
       </div>
       <div className="sm-field">
-        <span>Grass</span>
-        <Choice<"low" | "medium" | "high"> options={["low", "medium", "high"]} value={settings.grass} onPick={(grass) => actions.setSettings({ grass })} />
-      </div>
-      <div className="sm-field">
         <span>Anti-aliasing</span>
         <Choice options={["on", "off"]} value={settings.antialias ? "on" : "off"} onPick={(value) => actions.setSettings({ antialias: value === "on" })} />
       </div>

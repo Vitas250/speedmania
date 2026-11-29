@@ -10,7 +10,7 @@ track 9: ends solid, no phantom walls
 track 10: ends solid, no phantom walls
 track 11: ends solid, no phantom walls
 track 12:
-  grass beside: PHANTOM wall push t2.23 at -832,710 s 1397 lat -7.0 (nearest wall none)
+  grass beside: PHANTOM wall push t2.27 at -832,711 s 1398 lat -7.0 (nearest wall none)
 track 13: ends solid, no phantom walls
 track 14: ends solid, no phantom walls
 track 15: ends solid, no phantom walls

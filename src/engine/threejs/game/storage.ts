@@ -2,7 +2,6 @@ import { fromLateReplay } from "./ghost.ts";
 
 export type CameraMode = "chase" | "close" | "cockpit";
 export type Quality = "low" | "medium" | "high";
-export type GrassLevel = "low" | "medium" | "high";
 export type Medal = "champion" | "gold" | "silver" | "bronze" | null;
 
 export interface Settings {
@@ -12,8 +11,6 @@ export interface Settings {
   camera: CameraMode;
   ghost: boolean;
   quality: Quality;
-  /** Low: the ground's grass texture only; medium and high: real blades round the camera too, out to 80 and 150 m. */
-  grass: GrassLevel;
   /** 4x multisampled smoothing of edges. */
   antialias: boolean;
   /** Campaign tracks are raced in their online room: off, the player races alone and unseen, with leaderboards and ghosts as ever. */
@@ -62,7 +59,7 @@ export const RACE_ONLINE_SWITCH = import.meta.env.DEV;
 const defaults = (): Save => ({
   engineVolumeResetApplied: true,
   physicsRecordsResetApplied: true,
-  settings: { volume: 0.8, engineVolume: 0.5, muted: false, camera: "chase", ghost: true, quality: "high", grass: "high", antialias: true, campaignOnline: true },
+  settings: { volume: 0.8, engineVolume: 0.5, muted: false, camera: "chase", ghost: true, quality: "high", antialias: true, campaignOnline: true },
   garage: { ...DEFAULT_GARAGE },
   tracks: {},
 });

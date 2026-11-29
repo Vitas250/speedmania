@@ -1,36 +1,36 @@
 s720 side1 25 km/h: ends s730 lat13.9 y-0.3 (road at 0.4), on the course; deepest in the wall 0 cm, under the road 0 cm
-s720 side1 60 km/h: ends s750 lat13.8 y-0.3 (road at 1.0), on the course; deepest in the wall 0 cm, under the road 0 cm
+s720 side1 60 km/h: ends s753 lat17.1 y-0.3 (road at 1.2), on the course; deepest in the wall 0 cm, under the road 0 cm
 s720 side-1 25 km/h: ends s730 lat-13.4 y-0.3 (road at 0.4), on the course; deepest in the wall 0 cm, under the road 0 cm
-s720 side-1 60 km/h: ends s785 lat-14.9 y0.0 (road at 2.7), on the course; deepest in the wall 0 cm, under the road 0 cm
-s740 side1 25 km/h: ends s746 lat14.6 y-0.3 (road at 0.9), on the course; deepest in the wall 0 cm, under the road 0 cm
-s740 side1 60 km/h: ends s785 lat14.9 y0.0 (road at 2.7), on the course; deepest in the wall 0 cm, under the road 0 cm
-s740 side-1 25 km/h: ends s747 lat-14.4 y-0.3 (road at 0.9), on the course; deepest in the wall 0 cm, under the road 0 cm
-s740 side-1 60 km/h: ends s761 lat-13.7 y-0.3 (road at 1.5), on the course; deepest in the wall 0 cm, under the road 0 cm
-s760 side1 25 km/h: ends s767 lat14.3 y-0.3 (road at 1.8), on the course; deepest in the wall 0 cm, under the road 0 cm
-s760 side1 60 km/h: ends s783 lat14.0 y-0.3 (road at 2.6), on the course; deepest in the wall 0 cm, under the road 0 cm
-s760 side-1 25 km/h: ends s767 lat-14.5 y-0.3 (road at 1.8), on the course; deepest in the wall 0 cm, under the road 0 cm
-s760 side-1 60 km/h: ends s783 lat-13.9 y-0.3 (road at 2.6), on the course; deepest in the wall 0 cm, under the road 0 cm
-s770 side1 25 km/h: ends s777 lat14.5 y-0.3 (road at 2.3), on the course; deepest in the wall 0 cm, under the road 0 cm
-s770 side1 60 km/h: ends s785 lat16.9 y-0.3 (road at 2.7), on the course; deepest in the wall 0 cm, under the road 0 cm
-s770 side-1 25 km/h: ends s777 lat-14.5 y-0.3 (road at 2.3), on the course; deepest in the wall 0 cm, under the road 0 cm
-s770 side-1 60 km/h: ends s784 lat-20.3 y-0.3 (road at 2.7), on the course; deepest in the wall 0 cm, under the road 0 cm
-s780 side1 25 km/h: ends s787 lat14.6 y-0.3 (road at 2.8), on the course; deepest in the wall 0 cm, under the road 0 cm
-s780 side1 60 km/h: ends s804 lat13.9 y0.0 (road at 3.9), on the course; deepest in the wall 0 cm, under the road 0 cm
-s780 side-1 25 km/h: ends s787 lat-14.3 y-0.3 (road at 2.9), on the course; deepest in the wall 0 cm, under the road 0 cm
-s780 side-1 60 km/h: ends s836 lat-14.6 y0.0 (road at 6.0), on the course; deepest in the wall 0 cm, under the road 0 cm
-s790 side1 25 km/h: ends s813 lat14.6 y0.0 (road at 4.5), on the course; deepest in the wall 0 cm, under the road 0 cm
-s790 side1 60 km/h: ends s845 lat14.8 y0.0 (road at 6.7), on the course; deepest in the wall 0 cm, under the road 0 cm
-s790 side-1 25 km/h: ends s815 lat-14.6 y0.0 (road at 4.6), on the course; deepest in the wall 0 cm, under the road 0 cm
-s790 side-1 60 km/h: ends s833 lat-14.6 y0.0 (road at 5.8), on the course; deepest in the wall 0 cm, under the road 0 cm
-s800 side1 25 km/h: ends s809 lat13.9 y0.0 (road at 4.2), on the course; deepest in the wall 0 cm, under the road 0 cm
-s800 side1 60 km/h: ends s846 lat14.9 y0.0 (road at 6.7), on the course; deepest in the wall 0 cm, under the road 0 cm
-s800 side-1 25 km/h: ends s832 lat-14.6 y0.0 (road at 5.8), on the course; deepest in the wall 0 cm, under the road 0 cm
-s800 side-1 60 km/h: ends s829 lat-14.5 y0.0 (road at 5.5), on the course; deepest in the wall 0 cm, under the road 0 cm
-s860 side1 25 km/h: ends s869 lat13.7 y0.0 (road at 8.3), on the course; deepest in the wall 0 cm, under the road 0 cm
-s860 side1 60 km/h: ends s888 lat13.9 y0.0 (road at 9.6), on the course; deepest in the wall 0 cm, under the road 0 cm
-s860 side-1 25 km/h: ends s870 lat-14.2 y0.0 (road at 8.4), on the course; deepest in the wall 0 cm, under the road 0 cm
-s860 side-1 60 km/h: ends s896 lat-14.2 y0.0 (road at 10.1), on the course; deepest in the wall 0 cm, under the road 0 cm
-s940 side1 25 km/h: ends s965 lat13.2 y0.0 (road at 13.5), on the course; deepest in the wall 0 cm, under the road 0 cm
-s940 side1 60 km/h: ends s969 lat28.1 y0.0 (road at 13.6), on the course; deepest in the wall 0 cm, under the road 0 cm
-s940 side-1 25 km/h: ends s949 lat-16.0 y1.6 (road at 12.9), on the course; deepest in the wall 0 cm, under the road 0 cm
-s940 side-1 60 km/h: ends s966 lat-24.6 y0.0 (road at 13.5), on the course; deepest in the wall 0 cm, under the road 0 cm
+s720 side-1 60 km/h: ends s810 lat-16.7 y0.0 (road at 4.3), on the course; deepest in the wall 0 cm, under the road 0 cm
+s740 side1 25 km/h: ends s747 lat16.3 y-0.3 (road at 0.9), on the course; deepest in the wall 0 cm, under the road 0 cm
+s740 side1 60 km/h: ends s808 lat14.9 y0.0 (road at 4.1), on the course; deepest in the wall 0 cm, under the road 0 cm
+s740 side-1 25 km/h: ends s748 lat-18.0 y-0.3 (road at 0.9), on the course; deepest in the wall 0 cm, under the road 0 cm
+s740 side-1 60 km/h: ends s764 lat-21.3 y-0.3 (road at 1.7), on the course; deepest in the wall 0 cm, under the road 0 cm
+s760 side1 25 km/h: ends s768 lat17.2 y-0.3 (road at 1.8), on the course; deepest in the wall 0 cm, under the road 0 cm
+s760 side1 60 km/h: ends s786 lat23.7 y-0.3 (road at 2.8), on the course; deepest in the wall 0 cm, under the road 0 cm
+s760 side-1 25 km/h: ends s768 lat-16.6 y-0.3 (road at 1.8), on the course; deepest in the wall 0 cm, under the road 0 cm
+s760 side-1 60 km/h: ends s785 lat-23.7 y-0.3 (road at 2.7), on the course; deepest in the wall 0 cm, under the road 0 cm
+s770 side1 25 km/h: ends s779 lat17.5 y-0.3 (road at 2.4), on the course; deepest in the wall 0 cm, under the road 0 cm
+s770 side1 60 km/h: ends s793 lat24.3 y-0.3 (road at 3.2), on the course; deepest in the wall 0 cm, under the road 0 cm
+s770 side-1 25 km/h: ends s778 lat-16.4 y-0.3 (road at 2.3), on the course; deepest in the wall 0 cm, under the road 0 cm
+s770 side-1 60 km/h: ends s794 lat-24.9 y-0.3 (road at 3.2), on the course; deepest in the wall 0 cm, under the road 0 cm
+s780 side1 25 km/h: ends s788 lat17.9 y-0.3 (road at 2.9), on the course; deepest in the wall 0 cm, under the road 0 cm
+s780 side1 60 km/h: ends s859 lat5.4 y0.0 (road at 7.7), on the course; deepest in the wall 0 cm, under the road 792 cm  <<<
+s780 side-1 25 km/h: ends s789 lat-16.6 y-0.3 (road at 3.0), on the course; deepest in the wall 0 cm, under the road 0 cm
+s780 side-1 60 km/h: ends s854 lat-2.8 y0.0 (road at 7.3), on the course; deepest in the wall 0 cm, under the road 753 cm  <<<
+s790 side1 25 km/h: ends s835 lat-2.5 y0.0 (road at 6.0), on the course; deepest in the wall 0 cm, under the road 624 cm  <<<
+s790 side1 60 km/h: ends s862 lat-4.5 y0.0 (road at 7.8), on the course; deepest in the wall 0 cm, under the road 812 cm  <<<
+s790 side-1 25 km/h: ends s834 lat0.8 y0.0 (road at 5.9), on the course; deepest in the wall 0 cm, under the road 618 cm  <<<
+s790 side-1 60 km/h: ends s861 lat-3.0 y0.0 (road at 7.8), on the course; deepest in the wall 0 cm, under the road 805 cm  <<<
+s800 side1 25 km/h: ends s827 lat11.3 y0.0 (road at 5.4), on the course; deepest in the wall 0 cm, under the road 0 cm
+s800 side1 60 km/h: ends s882 lat0.1 y0.0 (road at 9.2), on the course; deepest in the wall 0 cm, under the road 949 cm  <<<
+s800 side-1 25 km/h: ends s845 lat-10.0 y0.0 (road at 6.7), on the course; deepest in the wall 0 cm, under the road 692 cm  <<<
+s800 side-1 60 km/h: ends s878 lat5.2 y0.0 (road at 9.0), on the course; deepest in the wall 0 cm, under the road 922 cm  <<<
+s860 side1 25 km/h: ends s914 lat6.4 y0.0 (road at 11.2), on the course; deepest in the wall 0 cm, under the road 1144 cm  <<<
+s860 side1 60 km/h: ends s938 lat-9.4 y0.0 (road at 12.4), on the course; deepest in the wall 0 cm, under the road 1266 cm  <<<
+s860 side-1 25 km/h: ends s914 lat-6.5 y0.0 (road at 11.2), on the course; deepest in the wall 0 cm, under the road 1144 cm  <<<
+s860 side-1 60 km/h: ends s913 lat10.9 y0.0 (road at 11.2), on the course; deepest in the wall 0 cm, under the road 1139 cm  <<<
+s940 side1 25 km/h: ends s990 lat6.8 y0.0 (road at 14.0), on the course; deepest in the wall 0 cm, under the road 1410 cm  <<<
+s940 side1 60 km/h: ends s1015 lat17.9 y0.0 (road at 14.0), on the course; deepest in the wall 0 cm, under the road 0 cm
+s940 side-1 25 km/h: ends s991 lat-17.8 y0.0 (road at 14.0), on the course; deepest in the wall 0 cm, under the road 0 cm
+s940 side-1 60 km/h: ends s1016 lat-11.6 y0.0 (road at 14.0), on the course; deepest in the wall 0 cm, under the road 0 cm

@@ -308,8 +308,8 @@ All in group road, friction 0.5, fixed. Built from the same placement code that 
 - Bridge pillars (boxes from `GROUND` to their top) and crossheads (`HEAD = { height: 0.9, depth: 2.4 }`, tilted with
   the deck); loop towers (same `supportSites` code).
 - Half-hoops of light: half rings as 16 capsules each; stadium arches: half rings as 32 capsules.
-- Stands: one box per terrace step side by side (not nested), back wall, tilted roof; floodlight mast behind every
-  other stand: capsule radius 0.5, height 40, 6 m behind.
+- Floodlight masts: capsule radius 0.5, height 40, at every other site of `standSites` (54 m by 14 m footprints both sides
+  of the road), 6 m behind the footprint's back. (The grandstands and their crowds that stood there were removed.)
 - Capsules are Rapier capsules (half height = length/2, radius) rotated from +y onto the segment direction.
 
 ### 4.6 Grass

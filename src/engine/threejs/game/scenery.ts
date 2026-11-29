@@ -10,7 +10,6 @@ import { createStars } from "./stars.ts";
 import { createBirds } from "./birds.ts";
 import { GRASS_SHADE, createGrassGroundMaterial } from "./grassTexture.ts";
 import { GROUND_Y } from "./grass.ts";
-import type { GrassClear } from "./grassMask.ts";
 
 /** Time of day: the sky dome, its sun and clouds, and the light and haze they cast on the course. */
 export interface Sky {
@@ -169,23 +168,14 @@ export function createStadium(track: Track, quality: Quality, renderer: THREE.We
   track.world(track.length / 2, frame);
   ground.position.set(frame.x, GROUND_Y, frame.z);
   ground.receiveShadow = true;
-  const stands = createStands(track, quality, renderer);
-  group.add(ground, stands.group);
+  const masts = createStands(track, quality);
+  group.add(ground, masts.group);
 
   const seat = (object: THREE.Object3D, s: number) => {
     track.world(s, frame);
     object.position.set(frame.x, frame.y, frame.z);
     object.rotation.y = frame.heading;
     group.add(object);
-  };
-  // Where the grass keeps clear: the feet of each gantry and arch, a metre round them, and the stands.
-  const clear: GrassClear = { discs: [], stands: stands.sites };
-  /** The two feet of something seated at s, `out` metres either side of the centerline and `along` metres forward. */
-  const feet = (s: number, out: number, along: number, radius: number) => {
-    track.world(s, frame);
-    const c = Math.cos(frame.heading),
-      n = Math.sin(frame.heading);
-    for (const side of [-1, 1]) clear.discs.push([frame.x + c * out * side + n * along, frame.z - n * out * side + c * along, radius + 1]);
   };
   // The start, every checkpoint and the finish: one shared arch, coloured by what it is.
   const gate = createGateKit(track.def.sky, renderer.capabilities.getMaxAnisotropy());
@@ -194,7 +184,6 @@ export function createStadium(track: Track, quality: Quality, renderer: THREE.We
     track.world(s, frame);
     const built = gate(kind, half, frame.y - GROUND_Y);
     seat(built.group, s);
-    feet(s, half + 2.2, 0, 1.3);
     return built;
   };
   const sites = gateSites(track);
@@ -219,7 +208,6 @@ export function createStadium(track: Track, quality: Quality, renderer: THREE.We
     arch.add(line);
     seat(arch, s);
     arch.position.y = VAULT.y;
-    feet(s, VAULT.radius, -1.3, 3);
   }
-  return { group, sky: createSky(sky), arches, crowd: stands.update, crowdQuality: stands.setQuality, clear };
+  return { group, sky: createSky(sky), arches, lights: masts.update, lightsQuality: masts.setQuality };
 }

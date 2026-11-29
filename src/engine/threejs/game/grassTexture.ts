@@ -7,9 +7,9 @@ const SIZE = 2048;
 export const GRASS_TILE = 4;
 
 /** The grass's colours, linear: the dark roots between blades, mid blades and the yellow-green tips. */
-export const GRASS_ROOT = new THREE.Color(0x1d3311);
-export const GRASS_MID = new THREE.Color(0x3f6424);
-export const GRASS_TIP = new THREE.Color(0x8aa646);
+const GRASS_ROOT = new THREE.Color(0x1d3311);
+const GRASS_MID = new THREE.Color(0x3f6424);
+const GRASS_TIP = new THREE.Color(0x8aa646);
 
 /** How bright the grass's own colour is under each sky: the moonlit and dusky fields lie darker, as the ground did. */
 export const GRASS_SHADE: Record<string, number> = { night: 0.2, dusk: 0.6 };
