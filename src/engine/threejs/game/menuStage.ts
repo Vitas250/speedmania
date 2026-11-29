@@ -43,16 +43,16 @@ export function createMenuStage(canvas: HTMLCanvasElement) {
   group.add(backdrop.sky);
   upper.add(backdrop.mirrored);
 
-  // Turntable with a teal halo spilling onto the floor.
-  const edge = new THREE.MeshBasicMaterial({ color: 0x66f7e8 });
+  // Turntable with a blue halo spilling onto the floor (the road's blue, lightened).
+  const edge = new THREE.MeshBasicMaterial({ color: 0x7ea8f5 });
   const turntable = createTurntable(edge);
   const haloMaterial = glowMaterial(
     radial([
-      [0, "rgba(60,235,220,0)"],
-      [0.62, "rgba(60,235,220,0)"],
-      [0.78, "rgba(90,250,235,0.55)"],
-      [0.97, "rgba(60,235,220,0)"],
-      [1, "rgba(60,235,220,0)"],
+      [0, "rgba(126,168,245,0)"],
+      [0.62, "rgba(126,168,245,0)"],
+      [0.78, "rgba(150,186,248,0.55)"],
+      [0.97, "rgba(126,168,245,0)"],
+      [1, "rgba(126,168,245,0)"],
     ]),
   );
   const span = ((TURNTABLE_RADIUS + 0.12) / 0.78) * 2;
@@ -71,7 +71,7 @@ export function createMenuStage(canvas: HTMLCanvasElement) {
   backdrop.soften(lower.getObjectByName("backdrop")!);
 
   // Mirror floor: as before round the car; farther out a dark glossy blue glass (darker to the right and
-  // toward the camera) that lets the rings, lamps and green horizon show through, melting into the sky's
+  // toward the camera) that lets the rings, lamps and blue horizon show through, melting into the sky's
   // own reflection at its edge.
   const floor = new THREE.Mesh(
     new THREE.CircleGeometry(FLOOR, 128).rotateX(-Math.PI / 2),
@@ -91,15 +91,15 @@ export function createMenuStage(canvas: HTMLCanvasElement) {
         side.addColorStop(1, "rgba(2,8,14,0.6)");
         context.fillStyle = side;
         context.fillRect(0, 0, 256, 256);
-        // The green horizon glow lies on the far floor, strongest left of the car and behind it.
+        // The blue horizon glow lies on the far floor, strongest left of the car and behind it.
         context.save();
         context.translate(112, 96);
         context.scale(1.6, 1);
-        const green = context.createRadialGradient(0, 0, 0, 0, 0, 40);
-        green.addColorStop(0, "rgba(27,107,79,0.9)");
-        green.addColorStop(0.5, "rgba(24,90,72,0.45)");
-        green.addColorStop(1, "rgba(20,70,70,0)");
-        context.fillStyle = green;
+        const horizon = context.createRadialGradient(0, 0, 0, 0, 0, 40);
+        horizon.addColorStop(0, "rgba(27,63,143,0.9)");
+        horizon.addColorStop(0.5, "rgba(24,52,120,0.45)");
+        horizon.addColorStop(1, "rgba(20,44,96,0)");
+        context.fillStyle = horizon;
         context.fillRect(-60, -40, 120, 80);
         context.restore();
         // The car's own patch keeps its old look.
@@ -124,13 +124,13 @@ export function createMenuStage(canvas: HTMLCanvasElement) {
   floor.renderOrder = 3;
   group.add(lower, upper, floor);
 
-  // Soft spotlight from above, plus cool and teal rim lights from behind the car.
+  // Soft spotlight from above, plus cool and blue rim lights from behind the car.
   const spot = new THREE.SpotLight(0xeaf4ff, 4.5, 0, 0.42, 0.9, 0);
   spot.position.set(0, 11, 3);
   spot.target.position.set(0, 0.5, 0);
   const coolRim = new THREE.DirectionalLight(0x9cc8ff, 1.7);
   coolRim.position.set(-9, 6, -14);
-  const tealRim = new THREE.DirectionalLight(0x3df0c0, 1);
+  const tealRim = new THREE.DirectionalLight(0x5b8ff0, 1);
   tealRim.position.set(12, 4, -9);
   group.add(spot, spot.target, coolRim, coolRim.target, tealRim, tealRim.target);
 
@@ -139,7 +139,7 @@ export function createMenuStage(canvas: HTMLCanvasElement) {
     group,
     /** Lays the stadium's rings and floodlights out for the menu camera as it now stands. */
     layout: backdrop.layout,
-    /** Turns the platform to `spin`, pulses its halo, and lets the floodlights and green particles live. */
+    /** Turns the platform to `spin`, pulses its halo, and lets the floodlights and blue particles live. */
     update(delta: number, spin: number) {
       clock += delta;
       backdrop.update(delta);

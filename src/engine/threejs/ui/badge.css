@@ -1,6 +1,6 @@
 /*
- * The one green badge: the Multiplayer cards' "Live" and the leaderboard's "In-game".
- * An outlined pill with a faint green tint; the text, light emerald, keeps over 7:1 contrast on the dark panels.
+ * The one accent badge: the Multiplayer cards' "Live" and the leaderboard's "In-game".
+ * An outlined pill on a deep blue tint; the text, the light accent blue, keeps over 7:1 contrast on the dark panels.
  * No scaling or filter, so it stays sharp; where its parent leans, the parent's rule turns it upright.
  */
 .sm-badge {
@@ -10,11 +10,11 @@
   justify-content: center;
   gap: 0.45em;
   padding: 0.25em 0.8em;
-  border: 2px solid var(--emerald-hi);
+  border: 2px solid var(--brand-hi);
   border-radius: 999px;
-  /* A solid tint, the same on every panel and row: #35f0a8 text on it is 4.58:1. */
-  background: #1a665a;
-  color: var(--emerald-hi);
+  /* A solid tint, the same on every panel and row: #7ea8f5 text on it is 5.65:1. */
+  background: #0b2a6b;
+  color: var(--brand-hi);
   font-size: 0.85em;
   font-style: italic;
   font-weight: 900;

@@ -24,7 +24,7 @@ export function ProfileBadge({ facts }: ScreenProps) {
   const url = country ? flagUrl(country) : undefined;
   return (
     <div className="sm-panel sm-profile" data-signed={state === "ready" || state === "unnamed" || undefined}>
-      {/* The player's flag once they have set a country; until then a driver's head and shoulders, on solid green once signed in. */}
+      {/* The player's flag once they have set a country; until then a driver's head and shoulders, on solid blue once signed in. */}
       {url ? (
         <img className="sm-profile-flag" src={url} alt={countryName(country)} title={countryName(country)} draggable={false} />
       ) : (

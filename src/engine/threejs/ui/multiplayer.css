@@ -8,8 +8,8 @@
   gap: 0.45em;
   padding: 0.3em 0.85em;
   border-radius: 999px;
-  background: #dcfff2;
-  color: #06462c;
+  background: #d3e0fa;
+  color: #0b2a6b;
   font-size: 0.6em;
   font-style: italic;
   font-weight: 800;
@@ -21,13 +21,13 @@
   width: 0.6em;
   height: 0.6em;
   border-radius: 50%;
-  background: var(--emerald);
-  box-shadow: 0 0 0 0 rgb(53 240 168 / 70%);
+  background: var(--brand);
+  box-shadow: 0 0 0 0 rgb(126 168 245 / 70%);
   animation: sm-live 1.8s ease-out infinite;
 }
 @keyframes sm-live {
   70% {
-    box-shadow: 0 0 0 0.45em rgb(53 240 168 / 0%);
+    box-shadow: 0 0 0 0.45em rgb(126 168 245 / 0%);
   }
 }
 
@@ -80,14 +80,14 @@
   gap: var(--gap);
   padding-bottom: var(--pad);
   background: rgb(9 20 46 / 92%);
-  box-shadow: inset 0 0 0 1px rgb(53 240 168 / 30%);
+  box-shadow: inset 0 0 0 1px rgb(126 168 245 / 30%);
   pointer-events: auto;
   overflow: hidden;
 }
 .sm-server > :not(.sm-card-preview) {
   margin: 0 var(--pad);
 }
-/* The green title strip across the card's top is the Paint card's (speed.css). */
+/* The blue title strip across the card's top is the Paint card's (speed.css). */
 .sm-server > .sm-card-preview {
   margin-bottom: calc(var(--pad) * 0.4);
 }
@@ -129,8 +129,8 @@
 /* Tags in taller leaning boxes. */
 .sm-server li {
   padding: 0.5em 0.9em;
-  background: rgb(0 163 108 / 16%);
-  box-shadow: inset 0 0 0 1px rgb(53 240 168 / 45%);
+  background: rgb(31 95 214 / 16%);
+  box-shadow: inset 0 0 0 1px rgb(126 168 245 / 45%);
   font-size: 1em;
   font-style: italic;
   line-height: 1.1;
@@ -256,11 +256,11 @@
 
 /* The round's gain on the results card between rounds. */
 .sm-gain {
-  color: var(--emerald-hi);
+  color: var(--brand-hi);
   font-style: normal;
 }
 
-/* Right of centre: the round or the time left, under a green title strip, and the red last call under it. */
+/* Right of centre: the round or the time left, under a blue title strip, and the red last call under it. */
 .sm-match-box {
   position: absolute;
   right: 0;
@@ -282,7 +282,7 @@
 .sm-match-card h3 {
   margin: 0;
   padding: 0.35em 1em;
-  background: var(--emerald);
+  background: var(--brand);
   font-size: 0.95em;
   font-weight: 900;
 }
@@ -360,11 +360,11 @@
   left: 50%;
   translate: -50% 0;
   padding: 0.4em 1.6em;
-  background: var(--emerald);
+  background: var(--brand);
   font-size: clamp(20px, 3.6vmin, 34px);
   font-weight: 900;
   white-space: nowrap;
-  box-shadow: 0 0 24px rgb(53 240 168 / 45%);
+  box-shadow: 0 0 24px rgb(126 168 245 / 45%);
   animation: sm-match-popup 2.6s ease both;
 }
 @keyframes sm-match-popup {

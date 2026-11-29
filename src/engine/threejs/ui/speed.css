@@ -1,6 +1,7 @@
 .sm-root {
-  --emerald: #00a36c;
-  --emerald-hi: #35f0a8;
+  /* The road's blue (game/palette.ts ROAD_BLUE) and its light accent: the menus' and race screen's colours. */
+  --brand: #1f5fd6;
+  --brand-hi: #7ea8f5;
   --navy: #0b1a3a;
   --panel: rgb(9 20 46 / 86%);
   position: absolute;
@@ -33,7 +34,7 @@
   width: 100%;
   padding: 0.75em 1.6em;
   border: 0;
-  background: var(--emerald);
+  background: var(--brand);
   clip-path: polygon(0.9em 0, 100% 0, calc(100% - 0.9em) 100%, 0 100%);
   font-size: 1.45em;
   text-align: left;
@@ -43,7 +44,7 @@
 .sm-btn:hover:not(:disabled),
 .sm-btn:focus-visible {
   background: #fff;
-  color: #06331f;
+  color: #0b2a6b;
   outline: none;
 }
 .sm-btn:disabled {
@@ -88,7 +89,7 @@
   text-shadow: 0 0.06em 0 rgb(0 0 0 / 35%);
 }
 .sm-title em {
-  color: var(--emerald-hi);
+  color: var(--brand-hi);
 }
 .sm-heading {
   margin: 0;
@@ -117,9 +118,9 @@
   color: #9fb4dc;
   transition: background 0.12s, color 0.12s;
 }
-/* Signed in: the badge fills with green. */
+/* Signed in: the badge fills with blue. */
 .sm-profile[data-signed] i {
-  background: var(--emerald);
+  background: var(--brand);
   box-shadow: none;
   color: #fff;
 }
@@ -171,7 +172,7 @@
   height: min(64px, 11vh);
   padding: 0 1.5em;
   border: 0;
-  background: var(--emerald);
+  background: var(--brand);
   font-size: clamp(16px, 2.9vmin, 24px);
   text-align: left;
   cursor: pointer;
@@ -186,7 +187,7 @@
   column-gap: 0.8em;
   line-height: 1.1;
   transform: skewX(calc(var(--slant) * -1));
-  text-shadow: 0 1px 2px rgb(0 40 25 / 55%);
+  text-shadow: 0 1px 2px rgb(8 28 72 / 55%);
 }
 .sm-menu-btn small {
   font-size: 0.5em;
@@ -201,13 +202,13 @@
 }
 .sm-menu-btn:hover:not(:disabled),
 .sm-menu-btn:focus {
-  background: #1cc98b;
-  box-shadow: inset 0 0 0 2px #b4ffe2, 0 0 22px rgb(53 240 168 / 60%);
+  background: #3f7be8;
+  box-shadow: inset 0 0 0 2px #d3e0fa, 0 0 22px rgb(126 168 245 / 60%);
   outline: none;
 }
-/* A button with a medal fades to a light green behind it, starting well ahead of the medal. Over the button's own green, at rest and lit. */
+/* A button with a medal fades to a light blue behind it, starting well ahead of the medal. Over the button's own blue, at rest and lit. */
 .sm-menu-btn:has(> .sm-coin[data-medal]) {
-  background-image: linear-gradient(90deg, transparent 40%, #dcfff2);
+  background-image: linear-gradient(90deg, transparent 40%, #d3e0fa);
 }
 .sm-menu-btn:disabled {
   background: #182b57;
@@ -238,7 +239,7 @@
   pointer-events: auto;
   padding-right: 0.4em;
 }
-/* A green bar that stays in view whenever the list is longer than its space. */
+/* A blue bar that stays in view whenever the list is longer than its space. */
 .sm-side::-webkit-scrollbar {
   width: 8px;
 }
@@ -246,12 +247,12 @@
   background: rgb(9 20 46 / 70%);
 }
 .sm-side::-webkit-scrollbar-thumb {
-  background: var(--emerald);
+  background: var(--brand);
 }
 @supports not selector(::-webkit-scrollbar) {
   .sm-side {
     scrollbar-width: thin;
-    scrollbar-color: var(--emerald) rgb(9 20 46 / 70%);
+    scrollbar-color: var(--brand) rgb(9 20 46 / 70%);
   }
 }
 /* Under the list, as wide as it. */
@@ -269,7 +270,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.6em;
-  border-left: 0.3em solid var(--emerald);
+  border-left: 0.3em solid var(--brand);
 }
 .sm-field > span {
   font-size: 0.85em;
@@ -291,7 +292,7 @@
 }
 .sm-swatch[aria-pressed="true"] {
   border-color: #fff;
-  box-shadow: 0 0 0 2px var(--emerald-hi);
+  box-shadow: 0 0 0 2px var(--brand-hi);
 }
 .sm-chip {
   padding: 0.45em 1em;
@@ -301,11 +302,11 @@
   cursor: pointer;
 }
 .sm-chip[aria-pressed="true"] {
-  background: var(--emerald);
+  background: var(--brand);
 }
 .sm-root input[type="range"] {
   flex: 1;
-  accent-color: var(--emerald);
+  accent-color: var(--brand);
   min-width: 8em;
 }
 .sm-keys {
@@ -316,7 +317,7 @@
   font-weight: 700;
 }
 .sm-keys b {
-  color: var(--emerald-hi);
+  color: var(--brand-hi);
 }
 
 /* Season screen: grid top-left, details card on the right, the car low in the centre. */
@@ -360,7 +361,7 @@
 }
 /* At rest it carries the hover outline, without the glow, so it stands off the dark scene. */
 .sm-back .sm-menu-btn[data-ghost]:not(:hover, :focus) {
-  box-shadow: inset 0 0 0 2px #b4ffe2;
+  box-shadow: inset 0 0 0 2px #d3e0fa;
 }
 .sm-back .sm-menu-btn span {
   white-space: nowrap;
@@ -371,7 +372,7 @@
   grid-template-columns: repeat(5, 1fr);
   gap: var(--gap);
   padding: var(--pad);
-  background: linear-gradient(160deg, rgb(0 163 108 / 88%), rgb(4 86 62 / 90%));
+  background: linear-gradient(160deg, rgb(31 95 214 / 88%), rgb(11 42 107 / 90%));
   transform-origin: bottom left;
   pointer-events: auto;
 }
@@ -406,7 +407,7 @@
   padding: 0 var(--inset) 0 0.45em;
   border: 0;
   background: #e9f3ee;
-  color: #0b3a2a !important;
+  color: #0b2a6b !important;
   font-size: clamp(18px, 4.4vh, 32px);
   font-weight: 900;
   cursor: pointer;
@@ -416,18 +417,18 @@
 .sm-tile:hover:not(:disabled, [aria-pressed="true"]),
 .sm-tile:focus-visible:not([aria-pressed="true"]) {
   background: #fff;
-  box-shadow: inset 0 0 0 2px #35f0a8, 0 0 12px rgb(255 255 255 / 40%);
+  box-shadow: inset 0 0 0 2px #7ea8f5, 0 0 12px rgb(255 255 255 / 40%);
   outline: none;
 }
 .sm-tile:disabled {
-  background: #1c3a33;
+  background: #0b2a6b;
   color: #7c958b !important;
   cursor: default;
 }
 .sm-tile[aria-pressed="true"] {
-  background: #06331f;
+  background: #0b2a6b;
   color: #fff !important;
-  box-shadow: inset 0 0 0 2px #b4ffe2, 0 0 18px rgb(53 240 168 / 65%);
+  box-shadow: inset 0 0 0 2px #d3e0fa, 0 0 18px rgb(126 168 245 / 65%);
   outline: none;
 }
 .sm-lock {
@@ -446,7 +447,7 @@
   width: var(--size);
   height: var(--size);
   border-radius: 50%;
-  border: 2px solid rgb(180 255 226 / 35%);
+  border: 2px solid rgb(211 224 250 / 35%);
 }
 .sm-coin[data-medal] {
   border: 0;
@@ -464,8 +465,8 @@
 .sm-coin[data-medal="champion"] {
   background:
     linear-gradient(135deg, rgb(255 255 255 / 45%) 0 14%, transparent 36%),
-    radial-gradient(circle at 35% 30%, #1fd98a, #008f55 48%, #005a35);
-  box-shadow: inset 0 0 0 2px #1fd98a, inset 0 0 0 5px rgb(0 60 35 / 35%), 0 2px 4px rgb(0 0 0 / 40%);
+    radial-gradient(circle at 35% 30%, #3f7be8, #18408f 48%, #0b2a6b);
+  box-shadow: inset 0 0 0 2px #3f7be8, inset 0 0 0 5px rgb(8 28 72 / 35%), 0 2px 4px rgb(0 0 0 / 40%);
 }
 .sm-coin[data-medal="gold"] {
   --hi: #fff1a8;
@@ -542,7 +543,7 @@
   width: 100%;
   margin: 0;
   padding: 0.35em 1.1em;
-  background: var(--emerald);
+  background: var(--brand);
   font-size: 1.3em;
   font-weight: 900;
 }
@@ -580,11 +581,11 @@
   --size: min(32px, 4.4vh);
 }
 .sm-card-row[data-earned] {
-  color: var(--emerald-hi);
+  color: var(--brand-hi);
 }
 .sm-card-row[data-best] {
-  background: rgb(53 240 168 / 14%);
-  box-shadow: inset 0 0 0 1px rgb(180 255 226 / 60%);
+  background: rgb(126 168 245 / 14%);
+  box-shadow: inset 0 0 0 1px rgb(211 224 250 / 60%);
 }
 .sm-card .sm-menu-btn {
   margin-top: 0.6em;
@@ -741,7 +742,7 @@
   cursor: pointer;
 }
 .sm-icon:hover {
-  background: var(--emerald);
+  background: var(--brand);
 }
 .sm-top-right {
   position: absolute;
@@ -813,11 +814,11 @@
   background: var(--panel);
   font-size: 0.85em;
 }
-/* The green bar across the top carries the track's name. */
+/* The blue bar across the top carries the track's name. */
 .sm-pace-track {
   margin: 0 -0.8em 0.5em;
   padding: 0.3em 0.8em;
-  background: var(--emerald);
+  background: var(--brand);
   color: #fff;
   white-space: nowrap;
   overflow: hidden;
@@ -853,7 +854,7 @@
   padding: 0.12em 0;
 }
 .sm-pace div[data-now="true"] {
-  color: var(--emerald-hi);
+  color: var(--brand-hi);
 }
 /* Key hints: the foot of the bottom-left dock, under the chat (race-online.css). */
 .sm-controls {
@@ -865,7 +866,7 @@
   line-height: 1.7;
 }
 .sm-controls b {
-  color: var(--emerald-hi);
+  color: var(--brand-hi);
   margin-right: 0.3em;
 }
 .sm-controls span {
@@ -884,7 +885,7 @@
   animation: sm-pop 0.45s ease-out;
 }
 .sm-count[data-go="true"] {
-  color: var(--emerald-hi);
+  color: var(--brand-hi);
 }
 @keyframes sm-pop {
   from {

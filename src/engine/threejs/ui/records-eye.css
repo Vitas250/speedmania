@@ -30,9 +30,9 @@
 .sm-records[data-ghosts] .sm-eye[aria-pressed="true"] {
   opacity: 1;
 }
-/* The player's own row: its eye in the row's green. */
+/* The player's own row: its eye in the row's blue. */
 .sm-records[data-ghosts] li[data-own] .sm-eye {
-  color: #77edad;
+  color: #7ea8f5;
 }
 
 /* A record with no saved run: a dim eye that cannot be clicked, and a row that cannot be watched. */
@@ -93,9 +93,9 @@
   }
 }
 
-/* A row being watched: green fill, black content and eye. */
+/* A row being watched: blue fill, black content and eye. */
 .sm-records[data-ghosts] li[data-watched] {
-  background: #77edad;
+  background: #7ea8f5;
   color: #000000;
   text-shadow: none;
 }
