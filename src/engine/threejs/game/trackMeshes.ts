@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ROAD_BLUE } from "./palette.ts";
+import { ICE, ROAD_BLUE } from "./palette.ts";
 import { type Span, type Track, type TrackPoint } from "./track.ts";
 import { roadRows } from "./roadRows.ts";
 import { createEndWalls } from "./endWalls.ts";
@@ -341,14 +341,14 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
   group.add(createTurboPads(track, envMap));
 
   if (track.noGrip.length) {
-    // No-Grip: a pale, glossy sheet from kerb to kerb.
-    const sheet = (s: number) => lane(s, 12);
+    // No-Grip: a pale, glossy sheet from kerb to kerb, one solid colour (palette.ts ICE; it was a checkered pattern).
+    const sheet = (s: number) => lane(s, 1);
     const ice = new THREE.Mesh(
       sweepAll(
         track,
         track.noGrip,
         sheet,
-        (s, k) => ((k + Math.floor(s / 4)) % 2 === 0 ? 0xd4f1fb : 0xa9dcef),
+        () => ICE,
       ),
       new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.25, ...FLUSH }),
     );
