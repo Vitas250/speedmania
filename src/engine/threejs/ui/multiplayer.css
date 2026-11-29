@@ -8,8 +8,8 @@
   gap: 0.45em;
   padding: 0.3em 0.85em;
   border-radius: 999px;
-  background: #d3e0fa;
-  color: #0b2a6b;
+  background: #d3d3fa;
+  color: #0b0b6b;
   font-size: 0.6em;
   font-style: italic;
   font-weight: 800;
@@ -22,12 +22,12 @@
   height: 0.6em;
   border-radius: 50%;
   background: var(--brand);
-  box-shadow: 0 0 0 0 rgb(126 168 245 / 70%);
+  box-shadow: 0 0 0 0 rgb(126 126 245 / 70%);
   animation: sm-live 1.8s ease-out infinite;
 }
 @keyframes sm-live {
   70% {
-    box-shadow: 0 0 0 0.45em rgb(126 168 245 / 0%);
+    box-shadow: 0 0 0 0.45em rgb(126 126 245 / 0%);
   }
 }
 
@@ -80,7 +80,7 @@
   gap: var(--gap);
   padding-bottom: var(--pad);
   background: rgb(9 20 46 / 92%);
-  box-shadow: inset 0 0 0 1px rgb(126 168 245 / 30%);
+  box-shadow: inset 0 0 0 1px rgb(126 126 245 / 30%);
   pointer-events: auto;
   overflow: hidden;
 }
@@ -129,8 +129,8 @@
 /* Tags in taller leaning boxes. */
 .sm-server li {
   padding: 0.5em 0.9em;
-  background: rgb(31 95 214 / 16%);
-  box-shadow: inset 0 0 0 1px rgb(126 168 245 / 45%);
+  background: rgb(26 26 229 / 16%);
+  box-shadow: inset 0 0 0 1px rgb(126 126 245 / 45%);
   font-size: 1em;
   font-style: italic;
   line-height: 1.1;
@@ -364,7 +364,7 @@
   font-size: clamp(20px, 3.6vmin, 34px);
   font-weight: 900;
   white-space: nowrap;
-  box-shadow: 0 0 24px rgb(126 168 245 / 45%);
+  box-shadow: 0 0 24px rgb(126 126 245 / 45%);
   animation: sm-match-popup 2.6s ease both;
 }
 @keyframes sm-match-popup {

@@ -1,15 +1,23 @@
 /**
- * The track's shared colours. ROAD_BLUE is the road's default colour: its side strips (trackMeshes.ts), the half-hoops of
- * light over it (structures.ts) and the trim line along the stadium arches (scenery.ts). Change it here to recolour them
- * all together.
+ * The game's design colours (also listed in docs/design-palette.md, for the Godot version). Change one here and everything
+ * built from it follows.
  */
-export const ROAD_BLUE = 0x1f5fd6;
 
-/** `color` laid over white at `share` opacity, as a hex colour. */
-function overWhite(color: number, share: number) {
-  const channel = (shift: number) => Math.round(255 * (1 - share) + ((color >> shift) & 0xff) * share);
-  return (channel(16) << 16) | (channel(8) << 8) | channel(0);
-}
+/** Primary: the road's side strips, the half-hoops and stadium arches over it, cleared checkpoints, and the menus' accent. */
+export const PRIMARY = 0x1a1ae5;
+/** Secondary: the diamond's colour. The start arch, the champion medal's coin. */
+export const SECONDARY = 0x8beef4;
 
-/** The No-Grip ice: the road's blue at 15% over white (#dde7f9 for the default blue), one solid colour. */
-export const ICE = overWhite(ROAD_BLUE, 0.15);
+/** The secondary's family of shades, lightest to darkest. */
+export const LIGHT_TEAL = 0xc9f6fa;
+export const TEAL = 0x5cc3dc;
+export const DEEPER_TEAL = 0x2a86ad;
+export const OCEAN_BLUE = 0x1f6996;
+export const NAVY = 0x0e2b5c;
+export const DARK_NAVY = 0x0a1f45;
+
+/** The No-Grip ice: light teal, solid. */
+export const ICE = LIGHT_TEAL;
+
+/** A colour as CSS, for canvases. */
+export const css = (color: number, alpha = 1) => `rgba(${(color >> 16) & 255},${(color >> 8) & 255},${color & 255},${alpha})`;

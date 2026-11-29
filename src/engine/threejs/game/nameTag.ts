@@ -57,7 +57,7 @@ export function createNameTag() {
       context.closePath();
       context.fillStyle = "rgba(9, 20, 46, 0.6)";
       context.fill();
-      context.fillStyle = "#7ea8f5";
+      context.fillStyle = "#7e7ef5";
       context.fillRect(mid - half - lean, foot - 4, 2 * half, 4);
       context.fillStyle = "#fff";
       context.textAlign = "center";

@@ -12,8 +12,8 @@
   padding: 0.25em 0.8em;
   border: 2px solid var(--brand-hi);
   border-radius: 999px;
-  /* A solid tint, the same on every panel and row: #7ea8f5 text on it is 5.65:1. */
-  background: #0b2a6b;
+  /* A solid tint, the same on every panel and row: #7e7ef5 text on it is 4.86:1. */
+  background: #0b0b6b;
   color: var(--brand-hi);
   font-size: 0.85em;
   font-style: italic;

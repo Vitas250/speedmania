@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { DEEPER_TEAL, LIGHT_TEAL, TEAL, css } from "./palette.ts";
 import { stageSideMaterial, stageTopMaterial } from "./stageTop.ts";
 import { glowMaterial, paint, radial } from "./stagePaint.ts";
 import { createBackdrop } from "./menuBackdrop.ts";
@@ -44,15 +45,15 @@ export function createMenuStage(canvas: HTMLCanvasElement) {
   upper.add(backdrop.mirrored);
 
   // Turntable with a teal halo spilling onto the floor.
-  const edge = new THREE.MeshBasicMaterial({ color: 0x66f7e8 });
+  const edge = new THREE.MeshBasicMaterial({ color: LIGHT_TEAL });
   const turntable = createTurntable(edge);
   const haloMaterial = glowMaterial(
     radial([
-      [0, "rgba(60,235,220,0)"],
-      [0.62, "rgba(60,235,220,0)"],
-      [0.78, "rgba(90,250,235,0.55)"],
-      [0.97, "rgba(60,235,220,0)"],
-      [1, "rgba(60,235,220,0)"],
+      [0, css(LIGHT_TEAL, 0)],
+      [0.62, css(LIGHT_TEAL, 0)],
+      [0.78, css(LIGHT_TEAL, 0.55)],
+      [0.97, css(LIGHT_TEAL, 0)],
+      [1, css(LIGHT_TEAL, 0)],
     ]),
   );
   const span = ((TURNTABLE_RADIUS + 0.12) / 0.78) * 2;
@@ -96,9 +97,9 @@ export function createMenuStage(canvas: HTMLCanvasElement) {
         context.translate(112, 96);
         context.scale(1.6, 1);
         const green = context.createRadialGradient(0, 0, 0, 0, 0, 40);
-        green.addColorStop(0, "rgba(27,107,79,0.9)");
-        green.addColorStop(0.5, "rgba(24,90,72,0.45)");
-        green.addColorStop(1, "rgba(20,70,70,0)");
+        green.addColorStop(0, css(TEAL, 0.5));
+        green.addColorStop(0.5, css(DEEPER_TEAL, 0.3));
+        green.addColorStop(1, css(DEEPER_TEAL, 0));
         context.fillStyle = green;
         context.fillRect(-60, -40, 120, 80);
         context.restore();
@@ -130,7 +131,7 @@ export function createMenuStage(canvas: HTMLCanvasElement) {
   spot.target.position.set(0, 0.5, 0);
   const coolRim = new THREE.DirectionalLight(0x9cc8ff, 1.7);
   coolRim.position.set(-9, 6, -14);
-  const tealRim = new THREE.DirectionalLight(0x3df0c0, 1);
+  const tealRim = new THREE.DirectionalLight(TEAL, 1);
   tealRim.position.set(12, 4, -9);
   group.add(spot, spot.target, coolRim, coolRim.target, tealRim, tealRim.target);
 

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ROAD_BLUE } from "./palette.ts";
+import { DEEPER_TEAL, PRIMARY, SECONDARY } from "./palette.ts";
 import type { SkyName } from "./track.ts";
 import { FOOT_H, buildGateGeometry, buildPiers, type GateGeometry } from "./gateShape.ts";
 import { backWordGeometry, gateWord } from "./gateText.ts";
@@ -10,13 +10,14 @@ const NAVY = 0x16264a,
   FOOT_GREY = 0xc3c8d0;
 /** The band's colour and its darker chevrons; the checkpoint's white band has its chevrons in its word's light grey. */
 const BANDS: Record<GateKind, { base: number; dark: number }> = {
-  start: { base: 0x00c07f, dark: 0x00603f },
+  // The start: the secondary colour, its word and chevrons in deeper teal (palette.ts).
+  start: { base: SECONDARY, dark: DEEPER_TEAL },
   checkpoint: { base: 0xffffff, dark: 0x949cab },
   finish: { base: 0xf02a30, dark: 0x8a1218 },
 };
 /** The word on each band, in its chevrons' paint. */
 const LETTERS: Record<GateKind, number> = { start: BANDS.start.dark, checkpoint: BANDS.checkpoint.dark, finish: BANDS.finish.dark };
-const GLOWS: Record<GateKind, number> = { start: 0x2bff9a, checkpoint: 0x2f8bff, finish: 0xff2b3a };
+const GLOWS: Record<GateKind, number> = { start: SECONDARY, checkpoint: 0x2f8bff, finish: 0xff2b3a };
 /** The band's own glow, a share of its paint: keeps its true colour in daylight and readable at night. */
 const BAND_GLOW: Record<SkyName, number> = { midday: 0.6, afternoon: 0.6, sunset: 0.65, dusk: 0.7, night: 0.75 };
 /** Where the underside lights' wave stands, 0 to 1 along the row; once round every two seconds, for every arch. */
@@ -163,8 +164,8 @@ export function createGateKit(sky: SkyName, anisotropy = 1) {
   ) as Record<GateKind, THREE.MeshStandardMaterial>;
   const backShapes = new Map<string, THREE.BufferGeometry>();
   const lights = { start: glowMaterial(GLOWS.start), checkpoint: glowMaterial(GLOWS.checkpoint), finish: glowMaterial(GLOWS.finish) },
-    // A cleared checkpoint's lights: the road's blue (palette.ts; they took the start arch's green).
-    cleared = glowMaterial(ROAD_BLUE);
+    // A cleared checkpoint's lights: the primary colour (palette.ts).
+    cleared = glowMaterial(PRIMARY);
   const shapes = new Map<number, GateGeometry>();
 
   /** One arch of a kind over road `half` metres wide each side, its road `drop` metres over the ground. */
@@ -196,7 +197,7 @@ export function createGateKit(sky: SkyName, anisotropy = 1) {
     if (drop > 0.4) add(buildPiers(parts.size, drop), navy);
     return {
       group,
-      /** A checkpoint's lights turn the road's blue once it is cleared. */
+      /** A checkpoint's lights turn the primary colour once it is cleared. */
       setPassed(passed: boolean) {
         glowing.material = passed ? cleared : lights[kind];
       },
