@@ -7,8 +7,8 @@ The game's design colours, carried over to the Godot version. In the web version
 
 | Name | Hex | Used for |
 |---|---|---|
-| Default | `#304fe8` | the road's side strips, the bridge pillars' collars, cleared checkpoints, the menus' and race screen's colour, GO (blinking with Secondary) |
-| Default Bright | `#CFDEFC` | pale tints in the menus (set aside for more uses later) |
+| Default | `#304fe8` | the road's side strips (also along turbo pads), the turbo pads' arrows, the race screen's shortcut keys, the bridge pillars' collars, cleared checkpoints, the menus' and race screen's colour, GO (blinking with Secondary) |
+| Default Bright | `#CFDEFC` | the turbo pads, pale tints in the menus |
 | Secondary | `#8BEEF4` | the diamond colour: the start arch, the decorative arches (half-hoops, stadium arches), the logo's MANIA, the champion medal's coin, GO (blinking with Default) |
 
 ## Secondary family (diamond shades, lightest to darkest)
@@ -24,7 +24,7 @@ The game's design colours, carried over to the Godot version. In the web version
 
 ## Menu text
 
-- Light menu text and outlines on the dark panels: white `#FFFFFF` at 80% opacity.
+- Light menu text and outlines on the dark panels: white `#FFFFFF` at 80% opacity; the medal rows' text at 90%.
 - The menus' darker tones use Navy and Dark Navy (above); their pale tints use Default Bright. No other shades are made up.
 
 ## Other fixed colours

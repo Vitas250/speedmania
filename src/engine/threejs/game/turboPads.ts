@@ -1,14 +1,14 @@
 import * as THREE from "three";
 import { KERB, type Span, type Track } from "./track.ts";
 import { gridSweep } from "./roadSweep.ts";
+import { DEFAULT_BRIGHT, PRIMARY } from "./palette.ts";
 
 /**
- * The turbo pads: one kind, white with black chevrons, until the game's own look is settled. The kerbs along a pad are black
- * and white.
+ * The turbo pads: one kind, in the default bright colour with chevrons in the default colour (palette.ts), finely ribbed
+ * along the road. The kerbs along a pad keep the default colour.
  */
-const WHITE = 0xf2f4f7,
-  BLACK = 0x111317,
-  SEAM = 0xc4c9d0;
+const PAD = DEFAULT_BRIGHT,
+  ARROWS = PRIMARY;
 // Painted markings lie on the road surface; the offset keeps them from flickering against it.
 const FLUSH = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
 
@@ -19,12 +19,9 @@ const FLUSH = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits
 const FRAGMENT_HEAD = /* glsl */ `
 uniform vec3 turboBase;
 uniform vec3 turboMark;
-uniform vec3 turboSeam;
 varying vec4 vTurbo;
-// Square tiles of grating, each filled with fine ribs running along the road.
-const float TILE = 0.6;
+// Fine ribs running along the road.
 const float RIB = 0.07;
-const float SEAM_WIDTH = 0.012;
 // One row of chevrons every PERIOD metres: two double chevrons side by side, tips forward.
 const float PERIOD = 10.0;
 float band(float d, float width) {
@@ -55,24 +52,18 @@ float turboH;
 {
   vec2 metres = vTurbo.xy;
   float fw = max(fwidth(metres.x), fwidth(metres.y));
-  // Fine detail fades to its average before it is small enough to shimmer.
-  // Both are gone by the time a pixel covers half a rib or a seam's width, so neither breaks up into lines that come and go.
+  // Fine detail fades to its average before it is small enough to shimmer: gone by the time a pixel covers half a rib, so the
+  // ribs never break up into lines that come and go. (The square tiles' seams were taken out.)
   float ribFade = 1.0 - smoothstep(0.15 * RIB, 0.35 * RIB, fw);
-  float seamFade = 1.0 - smoothstep(0.5 * SEAM_WIDTH, 1.5 * SEAM_WIDTH, fw);
-  // The tiles are set half a tile across, so the centre line falls in the middle of a tile, never on a seam.
-  vec2 f = fract(metres / TILE + vec2(0.5, 0.0));
-  float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) * TILE;
-  float seamAa = max(fw, 1e-4);
-  float seam = (1.0 - smoothstep(SEAM_WIDTH - seamAa, SEAM_WIDTH + seamAa, edge)) * seamFade + (1.0 - seamFade) * 0.05;
   float rib = 0.5 + 0.5 * cos(6.2831853 * metres.x / RIB);
   vec3 tint = mix(turboBase, turboMark, turboChevrons(vTurbo));
   tint *= mix(0.92, 0.8 + 0.2 * rib, ribFade);
-  diffuseColor.rgb = mix(tint, turboSeam, seam * 0.75);
-  turboH = (rib * ribFade * 0.0025) - seam * 0.002;
+  diffuseColor.rgb = tint;
+  turboH = rib * ribFade * 0.0025;
 }
 `;
 
-// The ribs and seams catch the light: the surface's normal follows their tiny relief, worked out from screen-space slopes.
+// The ribs catch the light: the surface's normal follows their tiny relief, worked out from screen-space slopes.
 const FRAGMENT_NORMAL = /* glsl */ `
 #include <normal_fragment_maps>
 {
@@ -85,7 +76,7 @@ const FRAGMENT_NORMAL = /* glsl */ `
 }
 `;
 
-/** One brushed-metal grating material for every pad of a colour on the track. */
+/** One brushed-metal ribbed material for every pad of a colour on the track. */
 function turboMaterial(base: number, mark: number, envMap: THREE.Texture) {
   const material = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -100,7 +91,6 @@ function turboMaterial(base: number, mark: number, envMap: THREE.Texture) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.turboBase = { value: new THREE.Color(base) };
     shader.uniforms.turboMark = { value: new THREE.Color(mark) };
-    shader.uniforms.turboSeam = { value: new THREE.Color(SEAM) };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec4 turboUv;\nvarying vec4 vTurbo;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvTurbo = turboUv;");
@@ -147,16 +137,16 @@ function padMesh(track: Track, spans: Span[], material: THREE.Material) {
   return mesh;
 }
 
-/** Every turbo pad alike, the tracks' Red Turbo pads too: white with black chevrons, on a metal grating from kerb to kerb. */
+/** Every turbo pad alike, the tracks' Red Turbo pads too: default bright with default chevrons, ribbed metal from kerb to kerb. */
 export function createTurboPads(track: Track, envMap: THREE.Texture) {
   const group = new THREE.Group();
   const pads = [...track.turbos, ...track.redTurbos].sort((a, b) => a.s0 - b.s0);
-  if (pads.length) group.add(padMesh(track, pads, turboMaterial(WHITE, BLACK, envMap)));
+  if (pads.length) group.add(padMesh(track, pads, turboMaterial(PAD, ARROWS, envMap)));
   return group;
 }
 
 /** The colour the kerbs take at `s` along a turbo pad, or null off the pads. */
 export function turboKerb(track: Track, s: number) {
   const on = (spans: Span[]) => spans.some((span) => s >= span.s0 && s < span.s1);
-  return on(track.turbos) || on(track.redTurbos) ? BLACK : null;
+  return on(track.turbos) || on(track.redTurbos) ? PRIMARY : null;
 }
