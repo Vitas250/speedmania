@@ -23,21 +23,21 @@
   height: calc(4 * var(--row));
   overflow: hidden auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--emerald) transparent;
+  scrollbar-color: var(--brand) transparent;
 }
 .sm-racing .sm-card-row {
   height: var(--row);
 }
-/* A green light before each username. */
+/* A blue light before each username. */
 .sm-racing-list i {
   flex: none;
   width: 0.6em;
   height: 0.6em;
   border-radius: 50%;
-  background: var(--emerald-hi);
-  box-shadow: 0 0 0.5em rgb(53 240 168 / 85%);
+  background: var(--brand-hi);
+  box-shadow: 0 0 0.5em rgb(126 168 245 / 85%);
 }
-/* The table: a track anyone is racing on carries the same green light off its number's top right corner, in both views. */
+/* The table: a track anyone is racing on carries the same blue light off its number's top right corner, in both views. */
 .sm-tile-no {
   position: relative;
   line-height: 1;
@@ -51,8 +51,8 @@
   height: max(0.3em, 7px);
   margin-left: 0.2em;
   border-radius: 50%;
-  background: var(--emerald-hi);
-  box-shadow: 0 0 0 0.08em #06331f, 0 0 0.5em 0.1em rgb(53 240 168 / 85%);
+  background: var(--brand-hi);
+  box-shadow: 0 0 0 0.08em #0b2a6b, 0 0 0.5em 0.1em rgb(126 168 245 / 85%);
 }
 /* Narrow screens: the window follows the track's card in the scrolling column, as wide as it. */
 @media (max-width: 760px) {

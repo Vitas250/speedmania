@@ -17,7 +17,7 @@
 .sm-divided {
   margin-top: 0.2em;
   padding-top: 0.8em;
-  border-top: 1px solid rgb(180 255 226 / 25%);
+  border-top: 1px solid rgb(211 224 250 / 25%);
 }
 
 /* Delete profile: a muted red button, and a red Delete in the pop-up that confirms it. */
@@ -59,7 +59,7 @@
   width: 3.4em;
   height: 3.4em;
   border: 0.36em solid rgb(255 255 255 / 14%);
-  border-top-color: var(--emerald);
+  border-top-color: var(--brand);
   border-radius: 50%;
   animation: sm-spin 0.8s linear infinite;
 }
@@ -73,7 +73,7 @@
 .sm-rank {
   font-size: 0.4em;
   font-style: inherit;
-  color: #2c6b52;
+  color: #18408f;
   white-space: nowrap;
 }
 .sm-rank b {
@@ -81,7 +81,7 @@
   font-size: 1.6em;
 }
 .sm-tile[aria-pressed="true"] .sm-rank {
-  color: #b4ffe2;
+  color: #d3e0fa;
 }
 
 /* Leaderboard rows: position, username, time. */
@@ -97,7 +97,7 @@
   white-space: nowrap;
 }
 /*
- * Racing on this track right now: an upright green pill, "In-game", right after the username.
+ * Racing on this track right now: an upright blue pill, "In-game", right after the username.
  * The row's text is already turned upright, so the pill takes no transform of its own; whole-pixel border, no filter.
  */
 .sm-card-row .sm-name:has(+ .sm-ingame) {
@@ -114,7 +114,7 @@
   max-height: 46%;
   overflow: hidden auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--emerald) transparent;
+  scrollbar-color: var(--brand) transparent;
 }
 /* The records sit flush between the track name and Play. */
 .sm-card:has(.sm-board) .sm-menu-btn {
@@ -155,7 +155,7 @@
   content: "";
   flex: 1;
   height: 1px;
-  background: rgb(180 255 226 / 25%);
+  background: rgb(211 224 250 / 25%);
 }
 .sm-signin-or span {
   transform: skewX(calc(var(--slant) * -1));
@@ -166,7 +166,7 @@
   align-items: center;
   column-gap: 0.7em;
 }
-/* The G inside a disc in the title bar's green. */
+/* The G inside a disc in the title bar's blue. */
 .sm-gmark {
   flex: none;
   align-self: center;
@@ -174,7 +174,7 @@
   height: 1.3em;
 }
 .sm-gmark circle {
-  fill: var(--emerald);
+  fill: var(--brand);
 }
 .sm-gmark path {
   fill: #fff;
@@ -183,7 +183,7 @@
   stroke-width: 1.6px;
   stroke-linejoin: round;
 }
-/* "Forgot Password?": a small green link under the Password box, at its right edge, in the hint text's size. */
+/* "Forgot Password?": a small blue link under the Password box, at its right edge, in the hint text's size. */
 .sm-signin-forgot {
   display: flex;
   justify-content: flex-end;
@@ -198,7 +198,7 @@
   border: 0;
   background: none;
   font: inherit;
-  color: var(--emerald-hi);
+  color: var(--brand-hi);
   opacity: 0.85;
   text-transform: inherit;
   cursor: pointer;
@@ -208,12 +208,12 @@
 .sm-signin-forgot button:hover,
 .sm-signin-forgot button:focus-visible {
   opacity: 1;
-  color: #b4ffe2;
+  color: #d3e0fa;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 .sm-signin-forgot button:focus-visible {
-  outline: 2px solid var(--emerald-hi);
+  outline: 2px solid var(--brand-hi);
   outline-offset: 2px;
 }
 /* The last button stands clear of the window's foot. */
@@ -239,24 +239,24 @@
   border: 0;
   outline: none;
   background: rgb(22 38 74 / 92%);
-  box-shadow: inset 0 0 0 2px rgb(180 255 226 / 35%);
+  box-shadow: inset 0 0 0 2px rgb(211 224 250 / 35%);
   text-transform: none;
   user-select: text;
   -webkit-user-select: text;
 }
 .sm-root .sm-rename input:focus {
-  box-shadow: inset 0 0 0 2px var(--emerald-hi);
+  box-shadow: inset 0 0 0 2px var(--brand-hi);
 }
 .sm-rename .sm-chip:disabled {
   opacity: 0.45;
   cursor: default;
 }
-/* Confirm turns green once the name is checked and free. */
+/* Confirm turns blue once the name is checked and free. */
 .sm-rename .sm-chip[data-confirm]:enabled {
-  background: var(--emerald);
+  background: var(--brand);
 }
 .sm-field > span[data-tone="good"] {
-  color: var(--emerald-hi);
+  color: var(--brand-hi);
 }
 .sm-field > span[data-tone="bad"] {
   color: #ff8a8a;
@@ -267,10 +267,10 @@
   display: flex;
   margin: 0.9em 1.5em 0;
   background: rgb(22 38 74 / 92%);
-  box-shadow: inset 0 0 0 2px rgb(180 255 226 / 35%);
+  box-shadow: inset 0 0 0 2px rgb(211 224 250 / 35%);
 }
 .sm-input:focus-within {
-  box-shadow: inset 0 0 0 2px var(--emerald-hi);
+  box-shadow: inset 0 0 0 2px var(--brand-hi);
 }
 .sm-root .sm-input input {
   flex: 1;

@@ -12,7 +12,7 @@ const STAR = Array.from({ length: 10 }, (_, k) => {
 
 // Cut gem: flat table on top, crown facets down to the girdle, pavilion down to the point.
 const GEM = "30,22 70,22 89,41 50,84 11,41";
-const GEM_TONES = ["#ffffff", "#a8f5d0", "#1fb877", "#00603a"];
+const GEM_TONES = ["#ffffff", "#d3e0fa", "#3f7be8", "#0b2a6b"];
 const GEM_FACETS: Array<[points: string, tone: number]> = [
   ["30,22 70,22 66,41 34,41", 0],
   ["11,41 30,22 34,41", 1],

@@ -4,9 +4,9 @@ import { createStadium, type StadiumLayout } from "./stadium.ts";
 
 /**
  * The menu backdrop: a huge dark round arena at night, seen through haze. One sky dome carries every
- * gradient (navy top, blue glow up high, green horizon, dark corners); its lower half doubles as the
+ * gradient (navy top, blue glow up high, blue horizon, dark corners); its lower half doubles as the
  * floor's reflection of the sky. Over it: the stadium's rings and floodlights (stadium.ts, laid out per
- * screen group, the floodlights twinkling and green particles drifting by the horizon). Angles are from the stand, 0 = straight ahead
+ * screen group, the floodlights twinkling and blue particles drifting by the horizon). Angles are from the stand, 0 = straight ahead
  * of the home camera, positive to its right.
  */
 
@@ -22,7 +22,7 @@ function createSky() {
       cTop: { value: new THREE.Color("#061629") },
       cMid: { value: new THREE.Color("#1f4f8a") },
       cGlow: { value: new THREE.Color("#2f5c9a") },
-      cGreen: { value: new THREE.Color("#1b6b4f") },
+      cHorizon: { value: new THREE.Color("#1b3f8f") },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -32,14 +32,14 @@ function createSky() {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec2 uRes;
-      uniform vec3 cTop, cMid, cGlow, cGreen;
+      uniform vec3 cTop, cMid, cGlow, cHorizon;
       varying vec3 vDir;
       float bell(float x, float s) { return exp(-x * x / (s * s)); }
       // e: degrees above the horizon, a: degrees right of straight ahead.
       vec3 skyAt(float e, float a) {
         vec3 col = mix(cMid, cTop, smoothstep(2.0, 13.0, e));
         col = mix(col, cGlow, 0.9 * bell(e - 8.5, 5.5) * bell(a - 9.0, 27.0));
-        col = mix(col, cGreen, 0.95 * bell(e, 4.5) * bell(a + 8.0, 40.0));
+        col = mix(col, cHorizon, 0.95 * bell(e, 4.5) * bell(a + 8.0, 40.0));
         // The arena darkens away from the stand's front.
         return col * mix(1.0, 0.4, smoothstep(30.0, 95.0, abs(a)));
       }
@@ -70,14 +70,14 @@ export function createBackdrop(canvas: HTMLCanvasElement) {
   // Everything the floor mirrors.
   const mirrored = new THREE.Group();
   mirrored.name = "backdrop";
-  // The stadium carries the rings, the floodlights and the green particles by the horizon.
+  // The stadium carries the rings, the floodlights and the blue particles by the horizon.
   const stadium = createStadium(canvas);
   mirrored.add(stadium.group);
 
   return {
     sky,
     mirrored,
-    /** Twinkles the floodlights and moves the green particles on. */
+    /** Twinkles the floodlights and moves the blue particles on. */
     update: stadium.update,
     /** Lays the stadium out for the menu camera as it now stands. */
     layout: (camera: THREE.PerspectiveCamera, aspect: number, plan: StadiumLayout) => stadium.layout(camera, aspect, plan),

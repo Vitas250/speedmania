@@ -1,13 +1,13 @@
 /* Race HUD: the records table at the screen's left edge, and the button that shows it. */
 
-/* The button is green at rest, so it stands out from the navy ones; brighter with an outline while the table is up. */
+/* The button is blue at rest, so it stands out from the navy ones; brighter with an outline while the table is up. */
 .sm-icon[data-live] {
-  background: var(--emerald);
+  background: var(--brand);
 }
 .sm-icon[data-live]:hover,
 .sm-icon[data-live][aria-pressed="true"] {
-  background: #1cc98b;
-  box-shadow: inset 0 0 0 2px #b4ffe2;
+  background: #3f7be8;
+  box-shadow: inset 0 0 0 2px #d3e0fa;
 }
 
 /* Flush with the left edge, half way down: a dark see-through panel, square-cut, so the road shows through it. */
@@ -41,7 +41,7 @@
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--emerald) transparent;
+  scrollbar-color: var(--brand) transparent;
 }
 /* Rank, name, time: the rank right-aligned in a narrow column, the time right-aligned at the far side. */
 .sm-records li {
@@ -68,9 +68,9 @@
 .sm-records li i {
   font-style: inherit;
 }
-/* The player's own record, in the bright green of the pace panel's current checkpoint. */
+/* The player's own record, in the bright blue of the pace panel's current checkpoint. */
 .sm-records li[data-own] {
-  color: var(--emerald-hi);
+  color: var(--brand-hi);
 }
 .sm-records li[data-note] {
   display: block;

@@ -11,8 +11,8 @@ const RING = 2.86,
   TICK_LEN = RIM - RING,
   LINE = 0.011,
   TICKS = 48;
-/** The design's teal. */
-const TEAL = new THREE.Color(0x3cdccd),
+/** The design's accent: the road's blue, lightened (it was teal). */
+const TEAL = new THREE.Color(0x5b8ff0),
   STRENGTH = 0.95;
 
 /** The grain, sized to the stand: about 4 mm per texel, whatever the part's texture coordinates span. */
