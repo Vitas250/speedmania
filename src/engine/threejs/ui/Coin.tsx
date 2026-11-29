@@ -16,8 +16,8 @@ const GEM = "30,22 70,22 89,41 50,84 11,41";
  * Champion's gem: a light diamond blue of its own (not the game's blue), lightest to deepest facet, and the dark line round
  * it that makes it stand out on its bright coin.
  */
-const GEM_TONES = ["#ffffff", "#7fe3ff", "#12b4e6", "#075f8c"],
-  GEM_EDGE = "#04435f";
+const GEM_TONES = ["#c9f6fa", "#5cc3dc", "#2a86ad", "#0e2b5c"],
+  GEM_EDGE = "#0a1f45";
 const GEM_FACETS: Array<[points: string, tone: number]> = [
   ["30,22 70,22 66,41 34,41", 0],
   ["11,41 30,22 34,41", 1],
