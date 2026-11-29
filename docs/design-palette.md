@@ -7,7 +7,7 @@ The game's design colours, carried over to the Godot version. In the web version
 
 | Name | Hex | Used for |
 |---|---|---|
-| Default | `#2040DF` | the road's side strips, the bridge pillars' collars, cleared checkpoints, the menus' and race screen's colour, GO (blinking with Secondary) |
+| Default | `#304fe8` | the road's side strips, the bridge pillars' collars, cleared checkpoints, the menus' and race screen's colour, GO (blinking with Secondary) |
 | Default Bright | `#CFDEFC` | pale tints in the menus (set aside for more uses later) |
 | Secondary | `#8BEEF4` | the diamond colour: the start arch, the decorative arches (half-hoops, stadium arches), the logo's MANIA, the champion medal's coin, GO (blinking with Default) |
 

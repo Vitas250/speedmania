@@ -72,7 +72,7 @@ export function createRouteMap(track: Track) {
     }
     for (const ramp of ramps) stroke(ramp.path, ramp.color, 6);
     track.checkpoints.forEach((s) => dot(s, 5, "#0b1a3a", "rgba(255,255,255,0.8)"));
-    dot(track.startS, 6, "#2040df", "#ffffff");
+    dot(track.startS, 6, "#304fe8", "#ffffff");
     dot(track.finishS, 6, "#ffffff", "#10141c");
   }
 

@@ -6,7 +6,7 @@
 }
 .sm-icon[data-live]:hover,
 .sm-icon[data-live][aria-pressed="true"] {
-  background: #2040df;
+  background: #304fe8;
   box-shadow: inset 0 0 0 2px #cfdefc;
 }
 

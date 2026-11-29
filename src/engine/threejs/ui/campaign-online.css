@@ -36,7 +36,7 @@
   width: calc(1.2em - 2px);
   height: calc(1.2em - 2px);
   border-radius: 50%;
-  background: #2040df;
+  background: #304fe8;
   transition: left 0.15s, background 0.15s;
 }
 /* The word is centred in the pill's free part, beside the knob (1.4em of the pill is 2.26em of this smaller text). */
@@ -47,7 +47,7 @@
   font-weight: 800;
   text-align: center;
   text-transform: uppercase;
-  color: #2040df;
+  color: #304fe8;
 }
 .sm-switch[data-on] {
   background: #0a1f45;
