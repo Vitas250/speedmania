@@ -3,9 +3,11 @@
  * built from it follows.
  */
 
-/** Primary: the road's side strips, the half-hoops and stadium arches over it, cleared checkpoints, and the menus' accent. */
-export const PRIMARY = 0x1a1ae5;
-/** Secondary: the diamond's colour. The start arch, the champion medal's coin. */
+/** Default (primary): the road's side strips, the bridge pillars' collars, cleared checkpoints, and the menus' colour. */
+export const PRIMARY = 0x2040df;
+/** Default bright: a light partner to the default, set aside for later use. */
+export const DEFAULT_BRIGHT = 0xcfdefc;
+/** Secondary: the diamond's colour. The start arch, the decorative arches (half-hoops, stadium arches), the logo's MANIA, the champion medal's coin. */
 export const SECONDARY = 0x8beef4;
 
 /** The secondary's family of shades, lightest to darkest. */

@@ -53,7 +53,7 @@ export default function LiveMap({ id, live }: { id: number; live: Live }) {
       context.strokeStyle = "#ffffff";
       context.lineWidth = 4.5;
       context.stroke();
-      context.fillStyle = "#7e7ef5";
+      context.fillStyle = "rgba(255,255,255,0.8)";
       context.fill();
     };
     // Until the race's first frame the car stands on the start line.

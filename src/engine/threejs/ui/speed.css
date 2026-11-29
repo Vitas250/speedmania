@@ -1,7 +1,7 @@
 .sm-root {
-  /* The game's primary colour (game/palette.ts PRIMARY) and its light accent: the menus' and race screen's colours. */
-  --brand: #1a1ae5;
-  --brand-hi: #7e7ef5;
+  /* The game's default colour (game/palette.ts PRIMARY), and the light text and outlines on it: white at 80%. */
+  --brand: #2040df;
+  --brand-hi: rgb(255 255 255 / 80%);
   --navy: #0b1a3a;
   --panel: rgb(9 20 46 / 86%);
   position: absolute;
@@ -44,7 +44,7 @@
 .sm-btn:hover:not(:disabled),
 .sm-btn:focus-visible {
   background: #fff;
-  color: #0b0b6b;
+  color: #0a1f45;
   outline: none;
 }
 .sm-btn:disabled {
@@ -89,7 +89,8 @@
   text-shadow: 0 0.06em 0 rgb(0 0 0 / 35%);
 }
 .sm-title em {
-  color: var(--brand-hi);
+  /* MANIA: the secondary colour (game/palette.ts SECONDARY). */
+  color: #8beef4;
 }
 .sm-heading {
   margin: 0;
@@ -187,7 +188,7 @@
   column-gap: 0.8em;
   line-height: 1.1;
   transform: skewX(calc(var(--slant) * -1));
-  text-shadow: 0 1px 2px rgb(8 8 72 / 55%);
+  text-shadow: 0 1px 2px rgb(10 31 69 / 55%);
 }
 .sm-menu-btn small {
   font-size: 0.5em;
@@ -202,13 +203,13 @@
 }
 .sm-menu-btn:hover:not(:disabled),
 .sm-menu-btn:focus {
-  background: #3f3fe8;
-  box-shadow: inset 0 0 0 2px #d3d3fa, 0 0 22px rgb(126 126 245 / 60%);
+  background: #2040df;
+  box-shadow: inset 0 0 0 2px #cfdefc, 0 0 22px rgb(255 255 255 / 60%);
   outline: none;
 }
 /* A button with a medal fades to a light blue behind it, starting well ahead of the medal. Over the button's own blue, at rest and lit. */
 .sm-menu-btn:has(> .sm-coin[data-medal]) {
-  background-image: linear-gradient(90deg, transparent 40%, #d3d3fa);
+  background-image: linear-gradient(90deg, transparent 40%, #cfdefc);
 }
 .sm-menu-btn:disabled {
   background: #182b57;
@@ -361,7 +362,7 @@
 }
 /* At rest it carries the hover outline, without the glow, so it stands off the dark scene. */
 .sm-back .sm-menu-btn[data-ghost]:not(:hover, :focus) {
-  box-shadow: inset 0 0 0 2px #d3d3fa;
+  box-shadow: inset 0 0 0 2px #cfdefc;
 }
 .sm-back .sm-menu-btn span {
   white-space: nowrap;
@@ -372,7 +373,7 @@
   grid-template-columns: repeat(5, 1fr);
   gap: var(--gap);
   padding: var(--pad);
-  background: linear-gradient(160deg, rgb(26 26 229 / 88%), rgb(11 11 107 / 90%));
+  background: linear-gradient(160deg, rgb(32 64 223 / 88%), rgb(10 31 69 / 90%));
   transform-origin: bottom left;
   pointer-events: auto;
 }
@@ -407,7 +408,7 @@
   padding: 0 var(--inset) 0 0.45em;
   border: 0;
   background: #e9f3ee;
-  color: #0b0b6b !important;
+  color: #0a1f45 !important;
   font-size: clamp(18px, 4.4vh, 32px);
   font-weight: 900;
   cursor: pointer;
@@ -417,18 +418,18 @@
 .sm-tile:hover:not(:disabled, [aria-pressed="true"]),
 .sm-tile:focus-visible:not([aria-pressed="true"]) {
   background: #fff;
-  box-shadow: inset 0 0 0 2px #7e7ef5, 0 0 12px rgb(255 255 255 / 40%);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 80%), 0 0 12px rgb(255 255 255 / 40%);
   outline: none;
 }
 .sm-tile:disabled {
-  background: #0b0b6b;
+  background: #0a1f45;
   color: #7c958b !important;
   cursor: default;
 }
 .sm-tile[aria-pressed="true"] {
-  background: #0b0b6b;
+  background: #0a1f45;
   color: #fff !important;
-  box-shadow: inset 0 0 0 2px #d3d3fa, 0 0 18px rgb(126 126 245 / 65%);
+  box-shadow: inset 0 0 0 2px #cfdefc, 0 0 18px rgb(255 255 255 / 65%);
   outline: none;
 }
 .sm-lock {
@@ -447,7 +448,7 @@
   width: var(--size);
   height: var(--size);
   border-radius: 50%;
-  border: 2px solid rgb(211 211 250 / 35%);
+  border: 2px solid rgb(207 222 252 / 35%);
 }
 .sm-coin[data-medal] {
   border: 0;
@@ -586,8 +587,8 @@
   color: var(--brand-hi);
 }
 .sm-card-row[data-best] {
-  background: rgb(126 126 245 / 14%);
-  box-shadow: inset 0 0 0 1px rgb(211 211 250 / 60%);
+  background: rgb(255 255 255 / 14%);
+  box-shadow: inset 0 0 0 1px rgb(207 222 252 / 60%);
 }
 .sm-card .sm-menu-btn {
   margin-top: 0.6em;
@@ -888,14 +889,14 @@
 }
 /* GO blinks fast between the primary and the secondary colour (game/palette.ts) for as long as it shows. */
 .sm-count[data-go="true"] {
-  color: #1a1ae5;
+  color: #2040df;
   animation:
     sm-pop 0.45s ease-out,
     sm-go-blink 0.16s steps(1, end) infinite;
 }
 @keyframes sm-go-blink {
   0% {
-    color: #1a1ae5;
+    color: #2040df;
   }
   50% {
     color: #8beef4;

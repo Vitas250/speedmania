@@ -1,10 +1,11 @@
 import * as THREE from "three";
-import { PRIMARY } from "./palette.ts";
+import { PRIMARY, SECONDARY } from "./palette.ts";
 import { DECK, GROUND, WALL, createFrame, type Track, type TrackPoint } from "./track.ts";
 
 const NAVY = 0x16264a,
-  // The hoops' and pier collars' glow: the primary colour (palette.ts).
-  GLOW = PRIMARY;
+  // The pier collars' glow: the default colour; the half-hoops', the secondary (palette.ts).
+  GLOW = PRIMARY,
+  HOOP_GLOW = SECONDARY;
 
 /** Yellow-and-black diagonal stripes, 0.4 m wide on a surface mapped in metres. */
 function hazardStripes() {
@@ -92,8 +93,8 @@ export function supportSites(track: Track) {
 }
 
 /**
- * The half-hoops of light over the road, by distance: the tunnel's every 16 m, alternating the primary colour and white; and
- * the Engine-Off gates', two red hoops where the power cuts and two blue where it returns.
+ * The half-hoops of light over the road, by distance: the tunnel's every 16 m, alternating the secondary colour and white; and
+ * the Engine-Off gates', two red hoops where the power cuts and two in the secondary colour where it returns.
  */
 export function hoopSites(track: Track) {
   const hoops: { s: number; look: "glow" | "pale" | "cut" }[] = [];
@@ -134,7 +135,8 @@ export function vaultSites(track: Track) {
 export function createStructures(track: Track) {
   const group = new THREE.Group();
   const steel = new THREE.MeshStandardMaterial({ color: NAVY, roughness: 0.55, metalness: 0.15 });
-  const glow = new THREE.MeshStandardMaterial({ color: GLOW, emissive: GLOW, emissiveIntensity: 1.3 });
+  const glow = new THREE.MeshStandardMaterial({ color: GLOW, emissive: GLOW, emissiveIntensity: 1.3 }),
+    hoopGlow = new THREE.MeshStandardMaterial({ color: HOOP_GLOW, emissive: HOOP_GLOW, emissiveIntensity: 0.9 });
   const box = new THREE.BoxGeometry(1, 1, 1);
   const point: TrackPoint = { x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 };
   const { columns, heads } = supportSites(track);
@@ -179,7 +181,7 @@ export function createStructures(track: Track) {
   // The half-hoops of light over the road.
   const tube = new THREE.TorusGeometry(1, HOOP.tube, 8, 40, Math.PI);
   const looks = {
-    glow,
+    glow: hoopGlow,
     pale: new THREE.MeshStandardMaterial({ color: 0xf2f5fa, emissive: 0xdfeaff, emissiveIntensity: 1.1 }),
     cut: new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xff2a20, emissiveIntensity: 1.6 }),
   };
