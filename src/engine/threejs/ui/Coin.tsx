@@ -17,7 +17,7 @@ const GEM = "30,22 70,22 89,41 50,84 11,41";
  * it that makes it stand out on its bright coin.
  */
 const GEM_TONES = ["#c9f6fa", "#5cc3dc", "#2a86ad", "#0e2b5c"],
-  GEM_EDGE = "#0a1f45";
+  GEM_EDGE = "#1f6996";
 const GEM_FACETS: Array<[points: string, tone: number]> = [
   ["30,22 70,22 66,41 34,41", 0],
   ["11,41 30,22 34,41", 1],
@@ -40,7 +40,6 @@ export default function Coin({ medal }: { medal?: string | null }) {
             <polygon key={points} points={points} fill={GEM_TONES[tone]} />
           ))}
           <polygon points={GEM} fill="none" stroke={GEM_EDGE} strokeWidth={3.5} strokeLinejoin="round" />
-          <polyline points="30,22 70,22" fill="none" stroke={GEM_TONES[0]} strokeWidth={1.5} strokeLinecap="round" opacity={0.9} />
         </svg>
       ) : (
         <svg viewBox="0 0 100 100" aria-hidden="true">
