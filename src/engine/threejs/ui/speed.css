@@ -1,6 +1,6 @@
 .sm-root {
   /* The game's default colour (game/palette.ts PRIMARY), and the light text and outlines on it: white at 80%. */
-  --brand: #304fe8;
+  --brand: #1a5ee5;
   --brand-hi: rgb(255 255 255 / 80%);
   --navy: #0b1a3a;
   --panel: rgb(9 20 46 / 86%);
@@ -203,13 +203,13 @@
 }
 .sm-menu-btn:hover:not(:disabled),
 .sm-menu-btn:focus {
-  background: #304fe8;
-  box-shadow: inset 0 0 0 2px #cfdefc, 0 0 22px rgb(255 255 255 / 60%);
+  background: #1a5ee5;
+  box-shadow: inset 0 0 0 2px #ccddff, 0 0 22px rgb(255 255 255 / 60%);
   outline: none;
 }
 /* A button with a medal fades to a light blue behind it, starting well ahead of the medal. Over the button's own blue, at rest and lit. */
 .sm-menu-btn:has(> .sm-coin[data-medal]) {
-  background-image: linear-gradient(90deg, transparent 40%, #cfdefc);
+  background-image: linear-gradient(90deg, transparent 40%, #ccddff);
 }
 .sm-menu-btn:disabled {
   background: #182b57;
@@ -362,7 +362,7 @@
 }
 /* At rest it carries the hover outline, without the glow, so it stands off the dark scene. */
 .sm-back .sm-menu-btn[data-ghost]:not(:hover, :focus) {
-  box-shadow: inset 0 0 0 2px #cfdefc;
+  box-shadow: inset 0 0 0 2px #ccddff;
 }
 .sm-back .sm-menu-btn span {
   white-space: nowrap;
@@ -429,7 +429,7 @@
 .sm-tile[aria-pressed="true"] {
   background: #0a1f45;
   color: #fff !important;
-  box-shadow: inset 0 0 0 2px #cfdefc, 0 0 18px rgb(255 255 255 / 65%);
+  box-shadow: inset 0 0 0 2px #ccddff, 0 0 18px rgb(255 255 255 / 65%);
   outline: none;
 }
 .sm-lock {
@@ -889,14 +889,14 @@
 }
 /* GO blinks fast between the primary and the secondary colour (game/palette.ts) for as long as it shows. */
 .sm-count[data-go="true"] {
-  color: #304fe8;
+  color: #1a5ee5;
   animation:
     sm-pop 0.45s ease-out,
     sm-go-blink 0.16s steps(1, end) infinite;
 }
 @keyframes sm-go-blink {
   0% {
-    color: #304fe8;
+    color: #1a5ee5;
   }
   50% {
     color: #8beef4;

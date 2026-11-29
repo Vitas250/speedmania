@@ -4,9 +4,9 @@
  */
 
 /** Default (primary): the road's side strips, the bridge pillars' collars, cleared checkpoints, and the menus' colour. */
-export const PRIMARY = 0x304fe8;
+export const PRIMARY = 0x1a5ee5;
 /** Default bright: a light partner to the default, set aside for later use. */
-export const DEFAULT_BRIGHT = 0xcfdefc;
+export const DEFAULT_BRIGHT = 0xccddff;
 /** Secondary: the diamond's colour. The start arch, the decorative arches (half-hoops, stadium arches), the logo's MANIA, the champion medal's coin. */
 export const SECONDARY = 0x8beef4;
 
@@ -17,6 +17,11 @@ export const DEEPER_TEAL = 0x2a86ad;
 export const OCEAN_BLUE = 0x1f6996;
 export const NAVY = 0x0e2b5c;
 export const DARK_NAVY = 0x0a1f45;
+
+/** Road: the road's surface between the kerbs. */
+export const ROAD = 0xe3e5e8;
+/** Road lines: the fine lines running along the road. */
+export const ROAD_LINES = 0x7b879d;
 
 /** The No-Grip ice: light teal, solid. */
 export const ICE = LIGHT_TEAL;

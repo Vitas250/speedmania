@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { KERB, type Span, type Track } from "./track.ts";
 import { gridSweep } from "./roadSweep.ts";
 import { DEFAULT_BRIGHT, PRIMARY } from "./palette.ts";
+import { FINE_LINES, FINE_LINES_NORMAL, fineLineShade } from "./fineLines.ts";
 
 /**
  * The turbo pads: one kind, in the default bright colour with chevrons in the default colour (palette.ts), finely ribbed
@@ -20,8 +21,7 @@ const FRAGMENT_HEAD = /* glsl */ `
 uniform vec3 turboBase;
 uniform vec3 turboMark;
 varying vec4 vTurbo;
-// Fine ribs running along the road.
-const float RIB = 0.07;
+${FINE_LINES}
 // One row of chevrons every PERIOD metres: two double chevrons side by side, tips forward.
 const float PERIOD = 10.0;
 float band(float d, float width) {
@@ -48,32 +48,15 @@ float turboChevrons(vec4 t) {
 
 const FRAGMENT_COLOR = /* glsl */ `
 #include <color_fragment>
-float turboH;
-{
-  vec2 metres = vTurbo.xy;
-  float fw = max(fwidth(metres.x), fwidth(metres.y));
-  // Fine detail fades to its average before it is small enough to shimmer: gone by the time a pixel covers half a rib, so the
-  // ribs never break up into lines that come and go. (The square tiles' seams were taken out.)
-  float ribFade = 1.0 - smoothstep(0.15 * RIB, 0.35 * RIB, fw);
-  float rib = 0.5 + 0.5 * cos(6.2831853 * metres.x / RIB);
-  vec3 tint = mix(turboBase, turboMark, turboChevrons(vTurbo));
-  tint *= mix(0.92, 0.8 + 0.2 * rib, ribFade);
-  diffuseColor.rgb = tint;
-  turboH = rib * ribFade * 0.0025;
-}
+diffuseColor.rgb = mix(turboBase, turboMark, turboChevrons(vTurbo));
+// The fine lines (fineLines.ts), as on the road and its strips. (The square tiles' seams were taken out.)
+${fineLineShade("vTurbo.xy")}
 `;
 
-// The ribs catch the light: the surface's normal follows their tiny relief, worked out from screen-space slopes.
+// The ribs catch the light.
 const FRAGMENT_NORMAL = /* glsl */ `
 #include <normal_fragment_maps>
-{
-  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
-  vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
-  float det = dot(sx, r1);
-  vec2 dh = vec2(dFdx(turboH), dFdy(turboH));
-  vec3 grad = sign(det) * (dh.x * r1 + dh.y * r2);
-  normal = normalize(abs(det) * normal - grad);
-}
+${FINE_LINES_NORMAL}
 `;
 
 /** One brushed-metal ribbed material for every pad of a colour on the track. */

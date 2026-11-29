@@ -81,7 +81,7 @@
   font-size: 1.6em;
 }
 .sm-tile[aria-pressed="true"] .sm-rank {
-  color: #cfdefc;
+  color: #ccddff;
 }
 
 /* Leaderboard rows: position, username, time. */
@@ -208,7 +208,7 @@
 .sm-signin-forgot button:hover,
 .sm-signin-forgot button:focus-visible {
   opacity: 1;
-  color: #cfdefc;
+  color: #ccddff;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }

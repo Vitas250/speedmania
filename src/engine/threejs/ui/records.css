@@ -6,8 +6,8 @@
 }
 .sm-icon[data-live]:hover,
 .sm-icon[data-live][aria-pressed="true"] {
-  background: #304fe8;
-  box-shadow: inset 0 0 0 2px #cfdefc;
+  background: #1a5ee5;
+  box-shadow: inset 0 0 0 2px #ccddff;
 }
 
 /* Flush with the left edge, half way down: a dark see-through panel, square-cut, so the road shows through it. */

@@ -7,9 +7,20 @@ The game's design colours, carried over to the Godot version. In the web version
 
 | Name | Hex | Used for |
 |---|---|---|
-| Default | `#304fe8` | the road's side strips (also along turbo pads), the turbo pads' arrows, the bridge pillars' collars, cleared checkpoints, the menus' and race screen's colour, GO (blinking with Secondary) |
-| Default Bright | `#CFDEFC` | the turbo pads, pale tints in the menus |
+| Default | `#1A5EE5` | the road's side strips (also along turbo pads), the turbo pads' arrows, the bridge pillars' collars, cleared checkpoints, the menus' and race screen's colour, GO (blinking with Secondary) |
+| Default Bright | `#CCDDFF` | the turbo pads, pale tints in the menus |
 | Secondary | `#8BEEF4` | the diamond colour: the start arch, the decorative arches (half-hoops, stadium arches), the logo's MANIA, the race screen's shortcut keys, the champion medal's coin, GO (blinking with Default) |
+
+## Road
+
+| Name | Hex | Used for |
+|---|---|---|
+| Road | `#E3E5E8` | the road's surface between the side strips |
+| Road Lines | `#7B879D` | the fine lines running along the road |
+
+The road, its side strips and the turbo pads share one texture: fine lines 7 cm apart running along the road, lined up so
+they run on unbroken from the road across the strips and the pads. On the road they are drawn in Road Lines; on the
+strips and pads they are a light shading of the strip's or pad's own colour.
 
 ## Secondary family (diamond shades, lightest to darkest)
 
