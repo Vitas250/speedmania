@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { gateBlocks, gateSites } from "../gateShape.ts";
-import { ROOF_SIZE, STAND, STAND_DEPTH, STAND_TOP, roofFrame, stepTop } from "../standStructure.ts";
-import { standSites } from "../stands.ts";
+import { STAND_DEPTH, STAND_LENGTH, standSites } from "../stands.ts";
 import { GROUND_Y } from "../grass.ts";
 import { HEAD, HOOP, VAULT, hoopSites, supportSites, vaultSites } from "../structures.ts";
 import { CAP_TOP } from "../borders.ts";
@@ -10,7 +9,7 @@ import { GROUND, SKIRT, WALL, type Track, type TrackPoint } from "../track.ts";
 /**
  * The solid things round the course, for the car to meet as it meets the road: the walls across the road's two ends, the
  * start, checkpoint and finish arches (their feet, legs, piers and band), the bridge's pillars and crossheads, the loops'
- * towers, the half-hoops of light, the stadium arches and the stands with their floodlight masts. Each is placed where the scenery draws it (scenery.ts, structures.ts,
+ * towers, the half-hoops of light, the stadium arches and the floodlight masts. Each is placed where the scenery draws it (scenery.ts, structures.ts,
  * grandstands.ts), from the same placement code, as boxes and as round tubes laid end to end.
  */
 
@@ -30,7 +29,7 @@ export interface SolidTube {
 }
 export type Solid = SolidBox | SolidTube;
 
-/** Where the floodlight mast stands behind its stand, in the stand's frame, and how thick and tall it is (floodlights.ts). */
+/** Where the floodlight mast stands behind its (old) stand's place, in the stand's frame, and how thick and tall it is (floodlights.ts). */
 const MAST = { x: 6, radius: 0.5, height: 40 };
 /** Pieces of a half-hoop and of a stadium arch, end to end. */
 const HOOP_PIECES = 16,
@@ -115,25 +114,13 @@ export function scenerySolids(track: Track): Solid[] {
     halfRing(seat(point.x, VAULT.y, point.z, point.heading).clone(), VAULT.radius, VAULT.tube, VAULT_PIECES);
   }
 
-  // The stands, a step of terrace each from its front up to its back, and the masts behind every other one. In a stand's own
-  // frame x runs back from its front, y up and z along it.
-  standSites(track, STAND.length, STAND_DEPTH).forEach((site, i) => {
+  // The floodlight masts, behind every other one of the old grandstands' places. In a stand's own frame x runs back from its
+  // front, y up and z along it.
+  standSites(track, STAND_LENGTH, STAND_DEPTH).forEach((site, i) => {
+    if (i % 2) return;
     const frame = seat(site.x, site.y, site.z, site.heading + (site.side > 0 ? Math.PI : 0)).clone();
-    // Side by side, not one inside another: a box's top hidden inside the next would catch a car sliding over the steps.
-    for (let tier = 0; tier < STAND.tiers; tier++) {
-      const x0 = tier === 0 ? -0.3 : tier * STAND.stepDepth,
-        x1 = (tier + 1) * STAND.stepDepth,
-        y1 = stepTop(tier);
-      box(frame, (x0 + x1) / 2, y1 / 2, 0, (x1 - x0) / 2, y1 / 2, STAND.length / 2);
-    }
-    // Its back wall, and its roof, tilted up toward the back over the terraces (standStructure.ts): a car flying over the stands
-    // lands on the roof rather than falling through it.
-    box(frame, STAND_DEPTH + 0.4, (STAND_TOP + 6) / 2, 0, 0.4, (STAND_TOP + 6) / 2, STAND.length / 2);
-    box(frame.clone().multiply(roofFrame()), 0, 0, 0, ROOF_SIZE[0] / 2, ROOF_SIZE[1] / 2, ROOF_SIZE[2] / 2);
-    if (i % 2 === 0) {
-      const foot = new THREE.Vector3(STAND_DEPTH + MAST.x, 0, 0).applyMatrix4(frame);
-      solids.push({ kind: "tube", a: foot, b: foot.clone().setY(foot.y + MAST.height), radius: MAST.radius });
-    }
+    const foot = new THREE.Vector3(STAND_DEPTH + MAST.x, 0, 0).applyMatrix4(frame);
+    solids.push({ kind: "tube", a: foot, b: foot.clone().setY(foot.y + MAST.height), radius: MAST.radius });
   });
   return solids;
 }

@@ -1,5 +1,12 @@
 import { HALF_WIDTH, WALL, type Track, type TrackPoint } from "./track.ts";
 
+/**
+ * The old grandstands' footprint: the floodlight masts still stand where they stood, behind every other one (the stands and
+ * their crowds were taken out).
+ */
+export const STAND_LENGTH = 54,
+  STAND_DEPTH = 14;
+
 export interface StandSite {
   x: number;
   y: number;

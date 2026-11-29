@@ -1,19 +1,17 @@
 import * as THREE from "three";
-import { KERB_STRIPE, type Span, type Track, type TrackPoint } from "./track.ts";
+import { type Span, type Track, type TrackPoint } from "./track.ts";
 import { roadRows } from "./roadRows.ts";
 import { createEndWalls } from "./endWalls.ts";
 import { createAsphaltMaterial } from "./asphalt.ts";
 import { createBorders } from "./borders.ts";
 import { createRampMetalMaterial } from "./rampMetal.ts";
 import { gridSweep, type Strip } from "./roadSweep.ts";
-import { dashSpans, subtract } from "./dashes.ts";
+import { dashSpans } from "./dashes.ts";
 import { createTurboPads, turboKerb } from "./turboPads.ts";
 import { createStructures } from "./structures.ts";
 import { createRoadPaint } from "./roadPaint.ts";
 
 type Profile = Array<[lat: number, up: number]>;
-/** The squares of the finish line and the hazard bands run this many metres along the road. */
-const CHECKER = 2;
 
 /** Sweeps a cross-section along the track; profile points run left to right over the top. */
 function sweep(
@@ -117,19 +115,21 @@ function merge(parts: THREE.BufferGeometry[]) {
 }
 
 const BLUE = 0x1f5fd6,
-  WHITE = 0xf2f5fa,
   NAVY = 0x16264a,
-  EMERALD = 0x00a36c,
   RED = 0xe8483f,
-  // The white painted on the asphalt: 8% under WHITE, so the grain shows through it.
-  PAINT_WHITE = 0xdfe1e6;
+  // The white painted on the asphalt: 8% under pure white, so the grain shows through it.
+  PAINT_WHITE = 0xdfe1e6,
+  // Pure white: the start and finish lines, the Engine-Off lines, and the ramps' side strips and front band.
+  LINE_WHITE = 0xffffff;
+/** How wide the thin white lines are: along the inside of each kerb, and across the road where Engine-Off starts and ends. */
+const EDGE_LINE = 0.12,
+  ZONE_LINE = 0.3;
 // Painted markings lie on the road surface; the offset keeps them from flickering against it.
 const FLUSH = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
 
-/** Asphalt with blue-and-white kerbs between black walls, the jump ramps, turbo pads and No-Grip patches. `envMap` is what their polished surfaces reflect. */
+/** Asphalt with solid blue kerbs between black walls, the jump ramps, turbo pads and No-Grip patches. `envMap` is what their polished surfaces reflect. */
 export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
   const group = new THREE.Group();
-  const stripe = (s: number, size: number) => Math.floor(s / size) % 2 === 0;
   // Polished asphalt from kerb to kerb, one surface for the whole road.
   const asphalt = new THREE.Mesh(
     gridSweep(
@@ -154,8 +154,8 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
   // Kerbs, edge lines and dashes take the floodlights' pools as the asphalt does, so a pool runs over them unbroken.
   // Every painted strip on the asphalt is a thin coat over its grain (roadPaint.ts).
   const paint = createRoadPaint({ vertexColors: true, roughness: 0.82 });
-  // Along a turbo pad the kerbs take its colour in place of the blue.
-  const kerbColor = (s: number) => (stripe(s, KERB_STRIPE) ? (track.onEngineOff(s) ? RED : turboKerb(track, s) ?? BLUE) : PAINT_WHITE);
+  // One solid colour each: blue, red where the engine is off, a turbo pad's colour along a pad. (They were striped with white.)
+  const kerbColor = (s: number) => (track.onEngineOff(s) ? RED : (turboKerb(track, s) ?? BLUE));
   const kerbs = new THREE.Mesh(
     merge([
       sweep(track, 0, track.roadEnd, (s): Profile => [[-track.half(s), 0], [-track.half(s) + 1.5, 0]], kerbColor),
@@ -163,25 +163,26 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
     ]),
     paint,
   );
-  // A thin solid white line along the inner edge of each kerb, where it meets the asphalt; the turbo pads run up to the kerbs in its place.
+  // A thin solid white line along the inner edge of each kerb, on the kerb itself (over its colour, whatever it is), so the
+  // blocks laid across the lane up to the kerbs (turbo pads, ramps) never cover it.
   const edgeLines = new THREE.Mesh(
-    gridSweep(track, subtract([{ s0: 0, s1: track.roadEnd }], [...track.turbos, ...track.redTurbos]), (s) => {
+    gridSweep(track, [{ s0: 0, s1: track.roadEnd }], (s) => {
       const W = track.half(s);
       return [
         [
+          [-W + 1.5 - EDGE_LINE, 0],
           [-W + 1.5, 0],
-          [-W + 1.62, 0],
         ],
         [
-          [W - 1.62, 0],
           [W - 1.5, 0],
+          [W - 1.5 + EDGE_LINE, 0],
         ],
       ];
     }, { uv: true }),
     createRoadPaint({ color: PAINT_WHITE, roughness: 0.6, ...FLUSH }),
   );
   // The centre dashes, painted on the asphalt: 8 m in every 16, red where the engine is off.
-  // They stop short of every block with markings of its own: turbo pads, start and finish lines, No-Grip and Engine-Off bands.
+  // They stop short of every block with markings of its own: turbo pads, start and finish lines, No-Grip and Engine-Off lines.
   const dashLane = () => [
     [
       [-0.18, 0],
@@ -207,18 +208,19 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
       track.startS + 6,
       track.startS + 8,
       (s) => lane(s, 1),
-      () => PAINT_WHITE,
+      () => LINE_WHITE,
     ),
     createRoadPaint({ vertexColors: true, roughness: 0.7, ...FLUSH }, false),
   );
   group.add(lines);
+  // The finish: the same plain white line as the start (it was a checkered band).
   const finishLine = new THREE.Mesh(
     sweep(
       track,
       track.finishS,
-      track.finishS + 4,
-      (s) => lane(s, 10),
-      (s, k) => ((k + Math.floor(s / CHECKER)) % 2 === 0 ? PAINT_WHITE : 0x10141c),
+      track.finishS + 2,
+      (s) => lane(s, 1),
+      () => LINE_WHITE,
     ),
     lines.material,
   );
@@ -226,7 +228,7 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
 
   const point: TrackPoint = { x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 };
   if (track.ramps.length) {
-    // Ramps and piers: the sides carry the track's own kerb stripes, the surface is the road's asphalt.
+    // Ramps and piers: the sides carry a white strip where the road has its kerbs, the surface is the road's asphalt.
     // The surface is exactly the height the car drives on.
     const side = (s: number, left: boolean): Profile => {
       const h = track.rampHeight(s),
@@ -243,7 +245,7 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
             [W - 0.02, 0],
           ];
     };
-    const sideColor = (left: boolean) => (s: number, k: number) => ((left ? k === 0 : k === 1) ? NAVY : kerbColor(s));
+    const sideColor = (left: boolean) => (_s: number, k: number) => ((left ? k === 0 : k === 1) ? NAVY : LINE_WHITE);
     const sides = new THREE.Mesh(
       merge([true, false].map((left) => sweepAll(track, track.ramps, (s) => side(s, left), sideColor(left)))),
       createRoadPaint({ vertexColors: true, side: THREE.DoubleSide, ...FLUSH }, false),
@@ -300,7 +302,7 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
         },
         { clamp: true, uv: true },
       ),
-      createRoadPaint({ color: WHITE, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }, false),
+      createRoadPaint({ color: LINE_WHITE, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }, false),
     );
     // A thin white line across the lane where the road's asphalt meets each ramp and pier: the kerb edge lines' white, width and finish.
     const entryLine = new THREE.Mesh(
@@ -320,7 +322,7 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
         { clamp: true, uv: true },
       ),
       // Drawn over the ramp's metal, which already sits a step above the road.
-      createRoadPaint({ color: WHITE, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }, false),
+      createRoadPaint({ color: LINE_WHITE, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }, false),
     );
     group.add(sides, surface, lipStrip, lipBand, entryLine);
     // Lip face closing each ramp's far end.
@@ -338,7 +340,7 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
   group.add(createTurboPads(track, envMap));
 
   if (track.noGrip.length) {
-    // No-Grip: a pale, glossy sheet from kerb to kerb, announced by a hazard band across the lane.
+    // No-Grip: a pale, glossy sheet from kerb to kerb.
     const sheet = (s: number) => lane(s, 12);
     const ice = new THREE.Mesh(
       sweepAll(
@@ -350,40 +352,33 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
       new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.25, ...FLUSH }),
     );
     ice.receiveShadow = true;
-    const warning = new THREE.Mesh(
-      sweepAll(
-        track,
-        track.noGrip.map((patch) => ({ s0: patch.s0 - 14, s1: patch.s0 - 4 })),
-        sheet,
-        (s, k) => ((k + Math.floor(s / CHECKER)) % 2 === 0 ? 0xffd21e : 0x10141c),
-      ),
-      lines.material,
-    );
-    group.add(ice, warning);
+    group.add(ice);
   }
 
   if (track.engineOff.length) {
-    // Engine-Off: a red band across the lane where the power cuts and an emerald one where it returns.
-    const band = (spans: Span[], color: number) =>
-      new THREE.Mesh(
-        sweepAll(
-          track,
-          spans,
-          (s) => lane(s, 12),
-          (s, k) => ((k + Math.floor(s / CHECKER)) % 2 === 0 ? color : WHITE),
-        ),
-        lines.material,
-      );
-    group.add(
-      band(
-        track.engineOff.map((zone) => ({ s0: zone.s0 - 12, s1: zone.s0 })),
-        RED,
+    // Engine-Off: a thin white line across the lane where the power cuts, and another where it returns (they were striped red
+    // and emerald bands).
+    const zoneLines = new THREE.Mesh(
+      gridSweep(
+        track,
+        track.engineOff.flatMap((zone) => [
+          { s0: zone.s0 - ZONE_LINE, s1: zone.s0 },
+          { s0: zone.s1, s1: zone.s1 + ZONE_LINE },
+        ]),
+        (s) => {
+          const W = track.half(s);
+          return [
+            [
+              [-W + 1.5, 0],
+              [W - 1.5, 0],
+            ],
+          ];
+        },
+        { clamp: true, uv: true },
       ),
-      band(
-        track.engineOff.map((zone) => ({ s0: zone.s1, s1: zone.s1 + 12 })),
-        EMERALD,
-      ),
+      createRoadPaint({ color: LINE_WHITE, roughness: 0.6, ...FLUSH }),
     );
+    group.add(zoneLines);
   }
   // Every piece of the track takes the car's shadow: pads, lines, bands, ramps, loops, walls and blocks.
   group.traverse((object) => {

@@ -37,7 +37,7 @@ import { createFollowCamera } from "./followCamera.ts";
 import { WALL, createFrame, createTrack, type TrackPoint } from "./track.ts";
 import { createTrackMeshes } from "./trackMeshes.ts";
 import { setCloudQuality } from "./clouds.ts";
-import { GROUND_Y, createGrassField } from "./grass.ts";
+import { GROUND_Y } from "./grass.ts";
 import { createRoadEnvironment } from "./roadEnvironment.ts";
 import { setStandEnvironment } from "./standMetal.ts";
 import { TRACKS, isUnlocked, trackDef } from "./tracks.ts";
@@ -244,12 +244,6 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
   const world = new THREE.Group();
   world.add(createTrackMeshes(track, roadEnv.texture), stadium.group);
   setStandEnvironment(roadEnv.texture);
-  // Real grass blades round the camera, kept off the loaded track.
-  const grass = createGrassField();
-  grass.setLevel(save.settings.grass);
-  grass.setTrack(track, stadium.clear);
-  scene.add(grass.mesh);
-  runtime.onDispose(grass.dispose);
   const stage = createMenuStage(renderer.domElement);
   stage.group.position.copy(SHOW);
   scene.add(world, stadium.sky, stage.group, camera);
@@ -443,7 +437,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     stadium.sky.position.copy(camera.position);
     const at = watcher.position() ?? car.group.position;
     aimSun(sun, at, sunRace);
-    stadium.crowd(camera.position);
+    stadium.lights(camera.position);
     rivals.update(dt, camera.position, at);
     room.update(car.group, steerVisual, 0, phase === "idle");
     audio.silenceEngine();
@@ -542,29 +536,6 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     world.add(createTrackMeshes(track, roadEnv.texture), stadium.group);
     setStandEnvironment(roadEnv.texture);
     scene.add(stadium.sky);
-    grass.setTrack(track, stadium.clear);
-  }
-
-  /** The blades show in a race when the grass setting is medium or high. */
-  const showGrass = () => {
-    grass.setLevel(save.settings.grass);
-    grass.mesh.visible = mode === "race" && save.settings.grass !== "low";
-  };
-  // Frame times in a race: grass falls back a level when the game stays under 50 FPS for a few seconds.
-  let slowFor = 0,
-    lastFrame = 0;
-  function watchFrameRate() {
-    const now = performance.now(),
-      gap = (now - lastFrame) / 1000;
-    lastFrame = now;
-    // A long gap is a hidden tab or a pause, not a slow frame.
-    if (!grass.mesh.visible || gap > 0.5) return void (slowFor = 0);
-    // Slow time builds up and good frames pay it back twice as fast, so a hitch or two never counts.
-    slowFor = gap > 1 / 50 ? slowFor + gap : Math.max(0, slowFor - gap * 2);
-    if (slowFor > 3) {
-      slowFor = 0;
-      setSettings({ grass: save.settings.grass === "high" ? "medium" : "low" });
-    }
   }
 
   function applyQuality() {
@@ -573,7 +544,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
     runtime.setAntialias(save.settings.antialias);
     setCloudQuality(quality);
-    stadium.crowdQuality(quality);
+    stadium.lightsQuality(quality);
     const shadows = quality !== "low";
     renderer.shadowMap.enabled = shadows;
     sun.castShadow = shadows;
@@ -672,7 +643,6 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     camera.clearViewOffset();
     camera.up.set(0, 1, 0);
     world.visible = stadium.sky.visible = racing;
-    showGrass();
     stage.group.visible = mirror.group.visible = !racing;
     // Each track races under its tier's sky.
     const sky = SKIES[def.sky];
@@ -884,7 +854,6 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     audio.setLevels(save.settings.volume, save.settings.muted, save.settings.engineVolume);
     if (patch.quality) applyQuality();
     if (patch.antialias !== undefined) runtime.setAntialias(patch.antialias);
-    if (patch.grass) showGrass();
     // Turned off: any presence still showing goes at once.
     if (patch.campaignOnline === false && !multi.server) room.leave();
     // Turned on: who is racing now is read afresh, for the table's lights, the online window and the IN-GAME badges.
@@ -1246,7 +1215,7 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     picked.update(ghostClock, phase === "running" || phase === "finished", car.group.position, camera.position);
     updateCamera(dt, speed);
     // The crowd moves, and takes the detail its distance from the view needs.
-    stadium.crowd(camera.position);
+    stadium.lights(camera.position);
     // The live map turns about the car as it stands on the built road.
     live.map?.(car.group.position.x, car.group.position.z, shown.yaw);
     // The online race: the other cars as the view now stands, and word of this one to them.
@@ -1328,7 +1297,6 @@ export function createGame(runtime: ThreeRuntime, hud: HudStore, live: Live) {
     update(dt: number) {
       const pad = readPad();
       if (mode === "race") {
-        watchFrameRate();
         updateRace(dt, pad);
       }
       else updateMenu(dt, pad);

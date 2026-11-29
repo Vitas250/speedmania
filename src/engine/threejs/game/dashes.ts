@@ -34,11 +34,11 @@ export function dashSpans(track: Track): [Span[], Span[]] {
   const marked: Span[] = [
     ...track.ramps,
     { s0: track.startS + 6, s1: track.startS + 8 },
-    { s0: track.finishS, s1: track.finishS + 4 },
-    ...track.noGrip.flatMap((patch) => [{ s0: patch.s0 - 14, s1: patch.s0 - 4 }, patch]),
+    { s0: track.finishS, s1: track.finishS + 2 },
+    ...track.noGrip,
     ...track.engineOff.flatMap((zone) => [
-      { s0: zone.s0 - 12, s1: zone.s0 },
-      { s0: zone.s1, s1: zone.s1 + 12 },
+      { s0: zone.s0 - 0.3, s1: zone.s0 },
+      { s0: zone.s1, s1: zone.s1 + 0.3 },
     ]),
   ].map((span) => ({ s0: span.s0 - CLEAR, s1: span.s1 + CLEAR }));
   const clear = subtract(dashes, marked);
