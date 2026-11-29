@@ -7,7 +7,7 @@ The game's design colours, carried over to the Godot version. In the web version
 
 | Name | Hex | Used for |
 |---|---|---|
-| Default | `#1A5EE5` | the road's side strips (also along turbo pads), the turbo pads (at 80% over the road), the bridge pillars' collars, cleared checkpoints, the menus' and race screen's colour, GO (blinking with Secondary) |
+| Default | `#1A5EE5` | the road's side strips (also along turbo pads), the turbo pads, No-Grip ice (at 15% over the road), the bridge pillars' collars, cleared checkpoints, the menus' and race screen's colour, GO (blinking with Secondary) |
 | Default Bright | `#CCDDFF` | the turbo pads' arrows, pale tints in the menus |
 | Secondary | `#8BEEF4` | the diamond colour: the start arch, the decorative arches (half-hoops, stadium arches), the logo's MANIA, the race screen's shortcut keys, the champion medal's coin, GO (blinking with Default) |
 
@@ -16,17 +16,18 @@ The game's design colours, carried over to the Godot version. In the web version
 | Name | Hex | Used for |
 |---|---|---|
 | Road | `#E3E5E8` | the road's surface between the side strips |
-| Road Lines | `#2A2C30` | the fine lines running along the road, at half strength over Road |
+| Road Lines | `#2A2C30` | the road's fine-line texture, faint (15%) over Road |
+| Center Lines | `#363D49` | the dashes down the middle of the road (red where the engine is off) |
 
 The road, its side strips and the turbo pads share one texture: fine lines 7 cm apart running along the road, lined up so
-they run on unbroken from the road across the strips and the pads. On the road they are drawn in Road Lines at half strength; on the
+they run on unbroken from the road across the strips and the pads. On the road they are drawn faintly in Road Lines; on the
 strips and pads they are a light shading of the strip's or pad's own colour.
 
 ## Secondary family (diamond shades, lightest to darkest)
 
 | Name | Hex | Used for |
 |---|---|---|
-| Light Teal | `#C9F6FA` | No-Grip ice (solid), the menu's flying particles, the car stand's outlines, the diamond's top face |
+| Light Teal | `#C9F6FA` | the menu's flying particles, the car stand's outlines, the diamond's top face |
 | Teal | `#5CC3DC` | the menu background's horizon glow, the diamond's lit facets |
 | Deeper Teal | `#2A86AD` | the start arch's word and arrows, the diamond's mid facets |
 | Ocean Blue | `#1F6996` | the diamond's outline |
