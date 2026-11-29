@@ -118,7 +118,7 @@ function merge(parts: THREE.BufferGeometry[]) {
 const BLUE = PRIMARY,
   NAVY = 0x16264a,
   RED = 0xe8483f,
-  // The white painted on the asphalt: 8% under pure white, so the grain shows through it.
+  // The white painted on the road: 8% under pure white.
   PAINT_WHITE = 0xdfe1e6,
   // Pure white: the start and finish lines, the Engine-Off lines, and the ramps' side strips and front band.
   LINE_WHITE = 0xffffff;
