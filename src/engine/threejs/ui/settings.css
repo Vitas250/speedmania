@@ -18,7 +18,7 @@
   padding-right: 0.7em;
   /* A thin blue line for the scrollbar, leaning with the list. */
   scrollbar-width: thin;
-  scrollbar-color: rgb(32 64 223 / 75%) transparent;
+  scrollbar-color: rgb(48 79 232 / 75%) transparent;
 }
 .sm-settings .sm-side::-webkit-scrollbar {
   width: 4px;
@@ -27,7 +27,7 @@
   background: rgb(255 255 255 / 6%);
 }
 .sm-settings .sm-side::-webkit-scrollbar-thumb {
-  background: rgb(32 64 223 / 75%);
+  background: rgb(48 79 232 / 75%);
 }
 .sm-settings .sm-side::-webkit-scrollbar-thumb:hover {
   background: var(--brand);

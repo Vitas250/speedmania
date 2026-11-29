@@ -1,6 +1,6 @@
 .sm-root {
   /* The game's default colour (game/palette.ts PRIMARY), and the light text and outlines on it: white at 80%. */
-  --brand: #2040df;
+  --brand: #304fe8;
   --brand-hi: rgb(255 255 255 / 80%);
   --navy: #0b1a3a;
   --panel: rgb(9 20 46 / 86%);
@@ -203,7 +203,7 @@
 }
 .sm-menu-btn:hover:not(:disabled),
 .sm-menu-btn:focus {
-  background: #2040df;
+  background: #304fe8;
   box-shadow: inset 0 0 0 2px #cfdefc, 0 0 22px rgb(255 255 255 / 60%);
   outline: none;
 }
@@ -373,7 +373,7 @@
   grid-template-columns: repeat(5, 1fr);
   gap: var(--gap);
   padding: var(--pad);
-  background: linear-gradient(160deg, rgb(32 64 223 / 88%), rgb(10 31 69 / 90%));
+  background: linear-gradient(160deg, rgb(48 79 232 / 88%), rgb(10 31 69 / 90%));
   transform-origin: bottom left;
   pointer-events: auto;
 }
@@ -889,14 +889,14 @@
 }
 /* GO blinks fast between the primary and the secondary colour (game/palette.ts) for as long as it shows. */
 .sm-count[data-go="true"] {
-  color: #2040df;
+  color: #304fe8;
   animation:
     sm-pop 0.45s ease-out,
     sm-go-blink 0.16s steps(1, end) infinite;
 }
 @keyframes sm-go-blink {
   0% {
-    color: #2040df;
+    color: #304fe8;
   }
   50% {
     color: #8beef4;
