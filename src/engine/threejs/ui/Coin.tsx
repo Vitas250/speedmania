@@ -12,7 +12,12 @@ const STAR = Array.from({ length: 10 }, (_, k) => {
 
 // Cut gem: flat table on top, crown facets down to the girdle, pavilion down to the point.
 const GEM = "30,22 70,22 89,41 50,84 11,41";
-const GEM_TONES = ["#ffffff", "#d3e0fa", "#3f7be8", "#0b2a6b"];
+/**
+ * Champion's gem: a light diamond blue of its own (not the game's blue), lightest to deepest facet, and the dark line round
+ * it that makes it stand out on its bright coin.
+ */
+const GEM_TONES = ["#ffffff", "#7fe3ff", "#12b4e6", "#075f8c"],
+  GEM_EDGE = "#04435f";
 const GEM_FACETS: Array<[points: string, tone: number]> = [
   ["30,22 70,22 66,41 34,41", 0],
   ["11,41 30,22 34,41", 1],
@@ -30,11 +35,12 @@ export default function Coin({ medal }: { medal?: string | null }) {
       {medal === "champion" ? (
         // The gem spans 22 to 84 down the drawing; the view is shifted so it sits mid-coin.
         <svg viewBox="0 3 100 100" aria-hidden="true">
-          <polygon points={GEM} fill={GEM_TONES[3]} opacity={0.5} transform="translate(2.5 3.5)" />
+          <polygon points={GEM} fill={GEM_EDGE} opacity={0.35} transform="translate(2.5 3.5)" />
           {GEM_FACETS.map(([points, tone]) => (
             <polygon key={points} points={points} fill={GEM_TONES[tone]} />
           ))}
-          <polygon points={GEM} fill="none" stroke={GEM_TONES[0]} strokeWidth={1.5} strokeLinejoin="round" opacity={0.7} />
+          <polygon points={GEM} fill="none" stroke={GEM_EDGE} strokeWidth={3.5} strokeLinejoin="round" />
+          <polyline points="30,22 70,22" fill="none" stroke={GEM_TONES[0]} strokeWidth={1.5} strokeLinecap="round" opacity={0.9} />
         </svg>
       ) : (
         <svg viewBox="0 0 100 100" aria-hidden="true">
