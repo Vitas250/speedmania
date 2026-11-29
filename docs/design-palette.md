@@ -7,8 +7,9 @@ The game's design colours, carried over to the Godot version. In the web version
 
 | Name | Hex | Used for |
 |---|---|---|
-| Primary | `#1A1AE5` | the road's side strips, the half-hoops and stadium arches over the road, cleared checkpoints, the menus' and race screen's accent, GO (blinking with Secondary) |
-| Secondary | `#8BEEF4` | the diamond colour: the start arch, the champion medal's coin, GO (blinking with Primary) |
+| Default | `#2040DF` | the road's side strips, the bridge pillars' collars, cleared checkpoints, the menus' and race screen's colour, GO (blinking with Secondary) |
+| Default Bright | `#CFDEFC` | pale tints in the menus (set aside for more uses later) |
+| Secondary | `#8BEEF4` | the diamond colour: the start arch, the decorative arches (half-hoops, stadium arches), the logo's MANIA, the champion medal's coin, GO (blinking with Default) |
 
 ## Secondary family (diamond shades, lightest to darkest)
 
@@ -21,20 +22,13 @@ The game's design colours, carried over to the Godot version. In the web version
 | Navy | `#0E2B5C` | the diamond's shadowed facets |
 | Dark Navy | `#0A1F45` | the darkest shade |
 
-## Menu shades of Primary (web version)
+## Menu text
 
-The menus use shades of Primary for depth and readability:
-
-| Name | Hex | Used for |
-|---|---|---|
-| Primary light accent | `#7E7EF5` | accent text and outlines on dark panels |
-| Primary mid | `#3F3FE8` | mid tones |
-| Primary pale | `#D3D3FA` | pale tints and glows |
-| Primary deep | `#0B0B6B` | dark backgrounds and text on light accents |
-| Primary dark | `#18188F` | dark tones |
+- Light menu text and outlines on the dark panels: white `#FFFFFF` at 80% opacity.
+- The menus' darker tones use Navy and Dark Navy (above); their pale tints use Default Bright. No other shades are made up.
 
 ## Other fixed colours
 
 - Lines on the road (start, finish, Engine-Off, ramps): `#FFFFFF`.
-- The champion medal keeps its own diamond colours (Secondary family above), not tied to Primary.
+- The champion medal keeps its own diamond colours (Secondary family above), not tied to Default.
 - The campaign's tier colours and the car paint choices are their own and do not follow the palette.

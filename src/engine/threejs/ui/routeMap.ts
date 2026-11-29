@@ -32,7 +32,7 @@ export function createRouteMap(track: Track) {
   ];
   const ramps = paint(
     track.ramps.map((span) => ({ s0: span.s0 - 10, s1: span.s1 + 10 })),
-    "#7e7ef5",
+    "rgba(255,255,255,0.8)",
   );
 
   /**
@@ -68,11 +68,11 @@ export function createRouteMap(track: Track) {
     // A loop is a ring beside the road.
     for (const loop of track.loops) {
       ring(loop.s0 + loop.around / 2, 9, "#0b1a3a", 7);
-      ring(loop.s0 + loop.around / 2, 9, "#7e7ef5", 4);
+      ring(loop.s0 + loop.around / 2, 9, "rgba(255,255,255,0.8)", 4);
     }
     for (const ramp of ramps) stroke(ramp.path, ramp.color, 6);
-    track.checkpoints.forEach((s) => dot(s, 5, "#0b1a3a", "#7e7ef5"));
-    dot(track.startS, 6, "#1a1ae5", "#ffffff");
+    track.checkpoints.forEach((s) => dot(s, 5, "#0b1a3a", "rgba(255,255,255,0.8)"));
+    dot(track.startS, 6, "#2040df", "#ffffff");
     dot(track.finishS, 6, "#ffffff", "#10141c");
   }
 

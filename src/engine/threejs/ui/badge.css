@@ -1,6 +1,6 @@
 /*
  * The one accent badge: the Multiplayer cards' "Live" and the leaderboard's "In-game".
- * An outlined pill on a deep blue tint; the text, the light accent blue, keeps over 7:1 contrast on the dark panels.
+ * An outlined pill on dark navy; the text, white at 80%, keeps strong contrast on the dark panels.
  * No scaling or filter, so it stays sharp; where its parent leans, the parent's rule turns it upright.
  */
 .sm-badge {
@@ -12,8 +12,8 @@
   padding: 0.25em 0.8em;
   border: 2px solid var(--brand-hi);
   border-radius: 999px;
-  /* A solid tint, the same on every panel and row: #7e7ef5 text on it is 4.86:1. */
-  background: #0b0b6b;
+  /* A solid tint, the same on every panel and row: dark navy (game/palette.ts DARK_NAVY), its text white at 80%. */
+  background: #0a1f45;
   color: var(--brand-hi);
   font-size: 0.85em;
   font-style: italic;

@@ -35,7 +35,7 @@
   height: 0.6em;
   border-radius: 50%;
   background: var(--brand-hi);
-  box-shadow: 0 0 0.5em rgb(126 126 245 / 85%);
+  box-shadow: 0 0 0.5em rgb(255 255 255 / 85%);
 }
 /* The table: a track anyone is racing on carries the same blue light off its number's top right corner, in both views. */
 .sm-tile-no {
@@ -52,7 +52,7 @@
   margin-left: 0.2em;
   border-radius: 50%;
   background: var(--brand-hi);
-  box-shadow: 0 0 0 0.08em #0b0b6b, 0 0 0.5em 0.1em rgb(126 126 245 / 85%);
+  box-shadow: 0 0 0 0.08em #0a1f45, 0 0 0.5em 0.1em rgb(255 255 255 / 85%);
 }
 /* Narrow screens: the window follows the track's card in the scrolling column, as wide as it. */
 @media (max-width: 760px) {
