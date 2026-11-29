@@ -7,7 +7,7 @@ import { createUiCover } from "./uiCover.ts";
 
 /**
  * The menu stadium: the two glowing arena rings, the floodlight pairs above the main ring, each bar with
- * its own twinkling star flare (menuLights.ts), and the blue particles by the horizon (menuMotes.ts). It is laid out from the menu camera's own view, so its rings always cross the whole
+ * its own twinkling star flare (menuLights.ts), and the green particles by the horizon (menuMotes.ts). It is laid out from the menu camera's own view, so its rings always cross the whole
  * screen and leave it at both edges, at set heights, on any window size. Everything stands at one depth
  * in the scene, so the glossy floor mirrors it as before.
  *
@@ -196,21 +196,21 @@ function tangentAt(path: Path, i: number) {
   return [tx / length, ty / length] as const;
 }
 
-/** The blue particles' glow and brightness. */
+/** The green particles' glow and brightness. */
 const MOTE_OPACITY = 0.8;
 const moteTexture = () =>
   paint(32, 32, (context) => {
     const gradient = context.createRadialGradient(16, 16, 0, 16, 16, 16);
-    gradient.addColorStop(0, "rgba(170,198,250,1)");
-    gradient.addColorStop(0.3, "rgba(126,168,245,0.55)");
-    gradient.addColorStop(1, "rgba(126,168,245,0)");
+    gradient.addColorStop(0, "rgba(120,255,190,1)");
+    gradient.addColorStop(0.3, "rgba(53,240,168,0.55)");
+    gradient.addColorStop(1, "rgba(53,240,168,0)");
     context.fillStyle = gradient;
     context.fillRect(0, 0, 32, 32);
   });
 
 const reducedMotion = typeof window !== "undefined" ? window.matchMedia?.("(prefers-reduced-motion: reduce)") : undefined;
 
-/** `canvas` is the game's own: the blue particles appear only where no menu covers it. */
+/** `canvas` is the game's own: the green particles appear only where no menu covers it. */
 export function createStadium(canvas: HTMLCanvasElement) {
   const covered = createUiCover(canvas);
   /** The part the floor mirrors. */
@@ -222,7 +222,7 @@ export function createStadium(canvas: HTMLCanvasElement) {
   group.add(main, second);
 
   const bar = barTexture();
-  // Every bar's flare and every blue particle: one shared material each, drawn in one go.
+  // Every bar's flare and every green particle: one shared material each, drawn in one go.
   const flares = createBillboards("stadium-flares", flareTexture(), MAX_PAIRS * 2, LAMP.flareOpacity),
     motes = createBillboards("stadium-motes", moteTexture(), MOTES, MOTE_OPACITY),
     moteLife = createMotes(),
@@ -307,7 +307,7 @@ export function createStadium(canvas: HTMLCanvasElement) {
       moteMirror = reflection.getObjectByName("stadium-motes") as THREE.InstancedMesh;
       motes.mirror(moteMirror, MOTE_OPACITY * 0.4, 1);
     },
-    /** Twinkles the floodlights and moves the blue particles on by `dt` seconds of real time. */
+    /** Twinkles the floodlights and moves the green particles on by `dt` seconds of real time. */
     update(dt: number) {
       const { ring, aspect, perHeight } = shown;
       if (!ring) return;
@@ -318,7 +318,7 @@ export function createStadium(canvas: HTMLCanvasElement) {
         flares.set(k, at, flareSize * look.scale, look.bright);
       });
       flares.commit();
-      // The particles' band runs under the second ring, by the blue horizon.
+      // The particles' band runs under the second ring, by the green horizon.
       const top = (u: number) => ring.ys[Math.round(((u - U_FROM) / (U_TO - U_FROM)) * SAMPLES)] + SECOND_DROP + 0.035;
       // A spot is free when neither the particle nor its reflection on the floor would sit on a menu.
       moteMirror?.updateWorldMatrix(true, false);

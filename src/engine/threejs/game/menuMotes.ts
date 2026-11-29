@@ -1,5 +1,5 @@
 /**
- * The small blue particles by the menu's horizon: each fades in, drifts slowly up and sideways on a soft
+ * The small green particles by the menu's horizon: each fades in, drifts slowly up and sideways on a soft
  * curve, fades out, and a new one comes at another free spot. New ones are born at an even, slightly random
  * rhythm, so about TARGET are on screen at any time. Places are screen units: `u` across the width, `lift`
  * down from the top of their band in screen heights. Timing is in seconds, the same at any frame rate.
