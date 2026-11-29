@@ -1,4 +1,5 @@
-export const COUNT_SECONDS = 0.7;
+/** Each of 3, 2, 1 shows this long, in seconds; GO comes after the 1. */
+export const COUNT_SECONDS = 0.5;
 export const COUNTDOWN_SECONDS = COUNT_SECONDS * 3;
 /** A countdown beat this many seconds late still plays, at once; later than this it is left out. */
 const BEAT_LATE = 0.03;

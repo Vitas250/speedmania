@@ -32,7 +32,7 @@
 }
 /* The player's own row: its eye in the row's blue. */
 .sm-records[data-ghosts] li[data-own] .sm-eye {
-  color: #7ea8f5;
+  color: #7e7ef5;
 }
 
 /* A record with no saved run: a dim eye that cannot be clicked, and a row that cannot be watched. */
@@ -95,7 +95,7 @@
 
 /* A row being watched: blue fill, black content and eye. */
 .sm-records[data-ghosts] li[data-watched] {
-  background: #7ea8f5;
+  background: #7e7ef5;
   color: #000000;
   text-shadow: none;
 }

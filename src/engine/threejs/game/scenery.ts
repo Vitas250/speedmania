@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ROAD_BLUE } from "./palette.ts";
+import { PRIMARY } from "./palette.ts";
 import { type SkyName, type Track, type TrackPoint } from "./track.ts";
 import { createGateKit, type GateKind } from "./gates.ts";
 import { VAULT, vaultSites } from "./structures.ts";
@@ -115,8 +115,8 @@ export const SKIES: Record<SkyName, Sky> = {
 export const FOG_DENSITY = 0.00203;
 const fogHex = (hex: number) => `#${hex.toString(16).padStart(6, "0")}`;
 
-// The stadium arches' trim line: the road's blue (palette.ts; it was emerald).
-const TRIM = ROAD_BLUE;
+// The stadium arches' trim line: the primary colour (palette.ts).
+const TRIM = PRIMARY;
 const point = (): TrackPoint => ({ x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 });
 
 export function gradientTexture(stops: Array<[number, string]>, height = 256) {

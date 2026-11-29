@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { LIGHT_TEAL, css } from "./palette.ts";
 import { paint } from "./stagePaint.ts";
 import { createBillboards } from "./billboards.ts";
 import { STEADY, lampAt, lampSeed } from "./menuLights.ts";
@@ -201,9 +202,9 @@ const MOTE_OPACITY = 0.8;
 const moteTexture = () =>
   paint(32, 32, (context) => {
     const gradient = context.createRadialGradient(16, 16, 0, 16, 16, 16);
-    gradient.addColorStop(0, "rgba(120,255,190,1)");
-    gradient.addColorStop(0.3, "rgba(53,240,168,0.55)");
-    gradient.addColorStop(1, "rgba(53,240,168,0)");
+    gradient.addColorStop(0, css(0xffffff, 1));
+    gradient.addColorStop(0.3, css(LIGHT_TEAL, 0.55));
+    gradient.addColorStop(1, css(LIGHT_TEAL, 0));
     context.fillStyle = gradient;
     context.fillRect(0, 0, 32, 32);
   });

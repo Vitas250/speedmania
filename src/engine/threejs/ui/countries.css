@@ -31,7 +31,7 @@
   overflow: hidden auto;
   list-style: none;
   background: rgb(6 14 34 / 96%);
-  box-shadow: inset 0 0 0 2px rgb(211 224 250 / 35%);
+  box-shadow: inset 0 0 0 2px rgb(211 211 250 / 35%);
   scrollbar-width: thin;
   scrollbar-color: var(--brand) transparent;
 }

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { TEAL } from "./palette.ts";
 
 import { createStadium, type StadiumLayout } from "./stadium.ts";
 
@@ -22,7 +23,7 @@ function createSky() {
       cTop: { value: new THREE.Color("#061629") },
       cMid: { value: new THREE.Color("#1f4f8a") },
       cGlow: { value: new THREE.Color("#2f5c9a") },
-      cGreen: { value: new THREE.Color("#1b6b4f") },
+      cGreen: { value: new THREE.Color(TEAL) },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;

@@ -22,7 +22,7 @@ const TRACKS = {
 const ROUNDS_PER_TRACK = 5;
 const WIN_POINTS = 50;
 const POINTS = [10, 6, 4, 3, 2, 1];
-// Before GO: room to load a new track, less between rounds on the same one. The 3-2-1 takes the last 2.1 s.
+// Before GO: room to load a new track, less between rounds on the same one. The 3-2-1 takes the last 1.5 s.
 const FIRST_COUNTDOWN_MS = 7000;
 const NEXT_COUNTDOWN_MS = 4500;
 // Once the first player finishes, the others have this long; whoever has not finished by then is DNF.

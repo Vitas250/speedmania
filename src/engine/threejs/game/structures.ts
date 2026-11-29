@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { ROAD_BLUE } from "./palette.ts";
+import { PRIMARY } from "./palette.ts";
 import { DECK, GROUND, WALL, createFrame, type Track, type TrackPoint } from "./track.ts";
 
 const NAVY = 0x16264a,
-  // The hoops' and pier collars' glow: the road's blue (palette.ts; it was emerald).
-  GLOW = ROAD_BLUE;
+  // The hoops' and pier collars' glow: the primary colour (palette.ts).
+  GLOW = PRIMARY;
 
 /** Yellow-and-black diagonal stripes, 0.4 m wide on a surface mapped in metres. */
 function hazardStripes() {
@@ -92,7 +92,7 @@ export function supportSites(track: Track) {
 }
 
 /**
- * The half-hoops of light over the road, by distance: the tunnel's every 16 m, alternating the road's blue and white; and
+ * The half-hoops of light over the road, by distance: the tunnel's every 16 m, alternating the primary colour and white; and
  * the Engine-Off gates', two red hoops where the power cuts and two blue where it returns.
  */
 export function hoopSites(track: Track) {
