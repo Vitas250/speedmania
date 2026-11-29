@@ -43,13 +43,7 @@ export function createAsphaltMaterial(envMap: THREE.Texture) {
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-{
-  float fade = fineLineFade(vRoad);
-  float rib = fineLine(vRoad.x);
-  // The line colour in each groove, the road colour on each crest; their mean far off.
-  diffuseColor.rgb = mix(uRoadLines, uRoad, mix(0.5, rib, fade));
-  fineH = rib * fade * 0.0025;
-}`,
+diffuseColor.rgb = fineRoad(vRoad, uRoad, uRoadLines);`,
       )
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${FINE_LINES_NORMAL}`);
     reflectionsOnly(shader);
