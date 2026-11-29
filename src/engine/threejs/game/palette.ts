@@ -20,8 +20,8 @@ export const DARK_NAVY = 0x0a1f45;
 
 /** Road: the road's surface between the kerbs. */
 export const ROAD = 0xe3e5e8;
-/** Road lines: the fine lines running along the road. */
-export const ROAD_LINES = 0x7b879d;
+/** Road lines: the fine lines running along the road, drawn at half strength over the road colour. */
+export const ROAD_LINES = 0x2a2c30;
 
 /** The No-Grip ice: light teal, solid. */
 export const ICE = LIGHT_TEAL;

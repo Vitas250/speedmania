@@ -16,6 +16,14 @@ float fineLineFade(vec2 metres) {
   float fw = max(fwidth(metres.x), fwidth(metres.y));
   return 1.0 - smoothstep(0.15 * RIB, 0.35 * RIB, fw);
 }
+// The road at \`metres\`: the road colour on each crest, half way to the line colour in each groove (the lines at half
+// strength), their mean far off. Sets the ribs' relief too.
+vec3 fineRoad(vec2 metres, vec3 road, vec3 lines) {
+  float fade = fineLineFade(metres);
+  float rib = fineLine(metres.x);
+  fineH = rib * fade * 0.0025;
+  return mix(road, lines, 0.5 * (1.0 - mix(0.5, rib, fade)));
+}
 `;
 
 /** GLSL: the turbo pads' shading of the ribs over a colour already in `diffuseColor` (`metres` is [across, along]). */
