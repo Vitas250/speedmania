@@ -868,8 +868,8 @@
   line-height: 1.7;
 }
 .sm-controls b {
-  /* The keys in the default colour (game/palette.ts PRIMARY). */
-  color: #304fe8;
+  /* The keys in the secondary colour (game/palette.ts SECONDARY). */
+  color: #8beef4;
   margin-right: 0.3em;
 }
 .sm-controls span {
