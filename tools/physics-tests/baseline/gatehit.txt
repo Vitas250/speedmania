@@ -1,16 +1,16 @@
-track 1: 314 solids (23 ms), gates solid
-track 2: 353 solids (2 ms), gates solid
-track 3: 288 solids (2 ms), gates solid
-track 4: 396 solids (5 ms), gates solid
-track 5: 401 solids (4 ms), gates solid
-track 6: 428 solids (6 ms), gates solid
-track 7: 518 solids (5 ms), gates solid
+track 1: 314 solids (38 ms), gates solid
+track 2: 353 solids (6 ms), gates solid
+track 3: 288 solids (5 ms), gates solid
+track 4: 396 solids (7 ms), gates solid
+track 5: 401 solids (5 ms), gates solid
+track 6: 428 solids (8 ms), gates solid
+track 7: 518 solids (10 ms), gates solid
 track 8: 585 solids (6 ms), gates solid
 track 9: 872 solids (5 ms), gates solid
 track 10: 519 solids (6 ms), gates solid
 track 11: 648 solids (6 ms), gates solid
 track 12: 433 solids (5 ms), gates solid
-track 13: 1314 solids (11 ms), gates solid
+track 13: 1314 solids (12 ms), gates solid
 track 14: 750 solids (11 ms), gates solid
 track 15: 825 solids (10 ms), gates solid
 0/1008 flagged

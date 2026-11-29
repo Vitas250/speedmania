@@ -19,6 +19,7 @@ node --import ./register.mjs wrstart.mts 12 1300 -7.5 5 300 > "$OUT/wrstart.txt"
   node --import ./register.mjs tiltsteer.mts > "$OUT/tiltsteer.txt" 2>&1
   node --import ./register.mjs turnrate.mts > "$OUT/turnrate.txt" 2>&1
   node --import ./register.mjs wallcost.mts > "$OUT/wallcost.txt" 2>&1
+  node --import ./register.mjs revdrift.mts > "$OUT/revdrift.txt" 2>&1
   SS=720,740,760,770,780,790,800,860,940 node --import ./register.mjs rampedge.mts > "$OUT/rampedge.txt" 2>&1
 ) &
 wait

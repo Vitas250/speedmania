@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ROAD_BLUE } from "./palette.ts";
 import { type SkyName, type Track, type TrackPoint } from "./track.ts";
 import { createGateKit, type GateKind } from "./gates.ts";
 import { VAULT, vaultSites } from "./structures.ts";
@@ -114,7 +115,8 @@ export const SKIES: Record<SkyName, Sky> = {
 export const FOG_DENSITY = 0.00203;
 const fogHex = (hex: number) => `#${hex.toString(16).padStart(6, "0")}`;
 
-const EMERALD = 0x00a36c;
+// The stadium arches' trim line: the road's blue (palette.ts; it was emerald).
+const TRIM = ROAD_BLUE;
 const point = (): TrackPoint => ({ x: 0, y: 0, z: 0, heading: 0, tanBank: 0, slope: 0 });
 
 export function gradientTexture(stops: Array<[number, string]>, height = 256) {
@@ -198,7 +200,7 @@ export function createStadium(track: Track, quality: Quality, renderer: THREE.We
   const vault = new THREE.TorusGeometry(VAULT.radius, VAULT.tube, 10, 64, Math.PI);
   const trim = new THREE.TorusGeometry(VAULT.radius, 0.5, 6, 64, Math.PI);
   const vaultMaterial = new THREE.MeshStandardMaterial({ color: 0x1d3160, roughness: 0.55 });
-  const trimMaterial = new THREE.MeshStandardMaterial({ color: EMERALD, emissive: EMERALD, emissiveIntensity: 0.9 });
+  const trimMaterial = new THREE.MeshStandardMaterial({ color: TRIM, emissive: TRIM, emissiveIntensity: 0.9 });
   const vaults = vaultSites(track);
   for (const s of vaults) {
     const arch = new THREE.Group();

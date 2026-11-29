@@ -36,6 +36,7 @@ top of each file, e.g. `TRACKS=8,14`).
 | `grassroll` | landing tilted on the grass (tyres must not sink) |
 | `turnrate` | a turn held at 300-540 km/h on a flat road: the car's turn must stay steady, never suddenly tighten |
 | `wallcost` | what touching a wall costs: glancing hits at 3-25°, and riding a bend's outer wall against driving it clean |
+| `revdrift` | reversing after a drift into a wall: the drift must fade and the car get going backward |
 | `tiltsteer` | a car coming down on its side or tail: the steering must not turn it while it leans past 45° |
 | `rampedge`, `abut` | the bridge ramps on tracks 8, 14 and 15 |
 | `champion` | not a regression test: the champion-time driver, which sets each track's champion (medal) time; see its header |
