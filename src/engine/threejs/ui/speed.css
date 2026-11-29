@@ -568,6 +568,8 @@
 .sm-card-row {
   flex: none;
   display: flex;
+  /* The medal rows' text: white at 90%. */
+  color: rgb(255 255 255 / 90%);
   align-items: center;
   height: min(38px, 5.3vh);
   padding: 0 1.5em;
@@ -582,9 +584,6 @@
 }
 .sm-card-row .sm-coin {
   --size: min(32px, 4.4vh);
-}
-.sm-card-row[data-earned] {
-  color: var(--brand-hi);
 }
 .sm-card-row[data-best] {
   background: rgb(255 255 255 / 14%);
@@ -869,7 +868,8 @@
   line-height: 1.7;
 }
 .sm-controls b {
-  color: var(--brand-hi);
+  /* The keys in the default colour (game/palette.ts PRIMARY). */
+  color: #304fe8;
   margin-right: 0.3em;
 }
 .sm-controls span {
