@@ -13,7 +13,7 @@ const TURNTABLE_RADIUS = 3.3,
 function createTurntable(edge: THREE.Material) {
   const group = new THREE.Group();
   group.name = "turntable";
-  // Plain dark blue with the ring and ticks near its edge, drawn crisp per pixel (stageTop.ts).
+  // Plain dark blue with one ring near its edge, drawn crisp per pixel (stageTop.ts).
   const top = new THREE.Mesh(
     new THREE.CircleGeometry(TURNTABLE_RADIUS, 96).rotateX(-Math.PI / 2),
     stageTopMaterial(0x101c3c, TURNTABLE_RADIUS * 2),
@@ -44,8 +44,8 @@ export function createMenuStage(canvas: HTMLCanvasElement) {
   group.add(backdrop.sky);
   upper.add(backdrop.mirrored);
 
-  // Turntable with a teal halo spilling onto the floor.
-  const edge = new THREE.MeshBasicMaterial({ color: LIGHT_TEAL });
+  // Turntable with a teal edge and a light teal halo spilling onto the floor.
+  const edge = new THREE.MeshBasicMaterial({ color: TEAL });
   const turntable = createTurntable(edge);
   const haloMaterial = glowMaterial(
     radial([
