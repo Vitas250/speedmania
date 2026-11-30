@@ -7,7 +7,7 @@ The game's design colours, carried over to the Godot version. In the web version
 
 | Name | Hex | Used for |
 |---|---|---|
-| Default | `#1A5EE5` | the road's side strips (also along turbo pads), the turbo pads, No-Grip ice (at 15% over the road), the bridge pillars' collars, cleared checkpoints, the menus' and race screen's colour, GO (blinking with Secondary) |
+| Default | `#1A5EE5` | the road's side strips (also along turbo pads), the turbo pads, the bridge pillars' collars, cleared checkpoints, the menus' and race screen's colour, GO (blinking with Secondary) |
 | Default Bright | `#CCDDFF` | the turbo pads' arrows, pale tints in the menus |
 | Secondary | `#8BEEF4` | the diamond colour: the start arch, the decorative arches (half-hoops, stadium arches), the logo's MANIA, the race screen's shortcut keys, the champion medal's coin, GO (blinking with Default) |
 
@@ -27,7 +27,7 @@ strips and pads they are a light shading of the strip's or pad's own colour.
 
 | Name | Hex | Used for |
 |---|---|---|
-| Light Teal | `#C9F6FA` | the menu's flying particles, the car stand's edge, inner ring and halo, the diamond's top face |
+| Light Teal | `#C9F6FA` | No-Grip ice (with a frosted, scratched ice texture in Teal, Deeper Teal and white), the menu's flying particles, the car stand's edge, inner ring and halo, the diamond's top face |
 | Teal | `#5CC3DC` | the menu background's horizon glow, the diamond's lit facets |
 | Deeper Teal | `#2A86AD` | the start arch's word and arrows, the diamond's mid facets |
 | Ocean Blue | `#1F6996` | the diamond's outline |

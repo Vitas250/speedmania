@@ -25,9 +25,8 @@ export const ROAD_LINES = 0x2a2c30;
 /** Road marking: the dashes down the middle of the road, the start and finish lines, and the thin lines along the side strips. */
 export const ROAD_MARKING = 0xd5d7dd;
 
-/** The No-Grip ice: the default colour at 15% over the road. */
-export const ICE = PRIMARY;
-export const ICE_OPACITY = 0.15;
+/** The No-Grip ice: light teal (the ice texture, iceTexture.ts, is painted from it). */
+export const ICE = LIGHT_TEAL;
 
 /** A colour as CSS, for canvases. */
 export const css = (color: number, alpha = 1) => `rgba(${(color >> 16) & 255},${(color >> 8) & 255},${color & 255},${alpha})`;

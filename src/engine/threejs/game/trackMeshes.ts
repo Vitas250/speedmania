@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { ROAD_MARKING, ICE, ICE_OPACITY, PRIMARY } from "./palette.ts";
+import { ROAD_MARKING, PRIMARY } from "./palette.ts";
+import { createIceMaterial } from "./iceTexture.ts";
 import { addLampPools } from "./lampPools.ts";
 import { reflectionsOnly } from "./asphalt.ts";
 import { type Span, type Track, type TrackPoint } from "./track.ts";
@@ -341,14 +342,9 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
   group.add(createTurboPads(track, envMap));
 
   if (track.noGrip.length) {
-    // No-Grip: a glossy sheet from kerb to kerb, the default colour at 15% over the road (palette.ts ICE), lit as the road is.
+    // No-Grip: solid light teal ice from kerb to kerb, frosted and scratched like a rink (iceTexture.ts), lit as the road is.
     const sheet = (s: number) => lane(s, 1);
-    const iceMaterial = new THREE.MeshStandardMaterial({ color: ICE, transparent: true, opacity: ICE_OPACITY, depthWrite: false, roughness: 0.12, metalness: 0, ...FLUSH });
-    iceMaterial.onBeforeCompile = (shader) => {
-      reflectionsOnly(shader);
-      addLampPools(shader);
-    };
-    iceMaterial.customProgramCacheKey = () => "speedmania-ice";
+    const iceMaterial = createIceMaterial(envMap, FLUSH);
     const ice = new THREE.Mesh(
       sweepAll(
         track,
