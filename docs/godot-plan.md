@@ -1,6 +1,6 @@
-# Godot game: start plan
+# AEROBOOST: start plan
 
-Everything decided so far for the desktop game built in Godot from this web version. Read this first, then
+Everything decided so far for **AEROBOOST**, the desktop game built in Godot from this web version. Read this first, then
 `docs/physics-spec.md` (section 16 before the rest) and `docs/design-palette.md`. Nothing has been built yet; work
 starts when the owner says go.
 
@@ -11,8 +11,8 @@ starts when the owner says go.
 | Topic | Decision |
 |---|---|
 | What it is | A **new game**, built in Godot 4 from this web version. The web version stays as it is and is not developed further. |
-| Name | Not chosen yet. Working name for the repository: "3D Arcade Racing Game"; rename when the owner picks a name. |
-| Repository | A **new private** GitHub repository. Nothing is moved or renamed in this web repository. |
+| Name | **AEROBOOST** (chosen 2026-11-30). |
+| Repository | A **new private** GitHub repository, `aeroboost`. Nothing is moved or renamed in this web repository. |
 | Mentions | The new repository must not mention the platforms this web version was first built and hosted on. Only this game, its own tools and its own services. |
 | Platforms | **Desktop only**: Windows and macOS first, Steam later. Never the web. |
 | Engine | Godot 4 (4.7.2 is installed at `/Applications/Godot.app`), Forward+ renderer. |

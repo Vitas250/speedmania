@@ -1683,7 +1683,7 @@ Inconsistencies found while writing this spec (decide which is intended):
 
 ---
 
-## 16. Building it in Godot: the engine handles collisions, the car keeps its feel
+## 16. Building it in Godot (AEROBOOST): the engine handles collisions, the car keeps its feel
 
 Decided with the game's owner on 2026-11-30. This section overrides sections 1-15 wherever they say how *collisions* are
 done; it does not change how the car *drives*.
