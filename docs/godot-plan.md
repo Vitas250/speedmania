@@ -104,7 +104,8 @@ The palette is the source of truth: adjust the lighting, never the colours.
 | What | Where |
 |---|---|
 | Menu screens and palette | Figma file "SPEEDMANIA Menus" (owner's Wix drafts): `https://www.figma.com/design/tdrfQVJzg4tCMNyBoNSkYm`. Six screens captured from this version (main menu, Campaign, Style, Settings, race screen, pause) and the palette as variables. The owner redesigns there; the Godot menus are built from the redesign. Not captured: the finish screen and the online screens. |
-| Car model | The owner, in Blender; exported as `.glb`. |
+| Menu redesign file | Figma file "AEROBOOST Menus Redesign (1920×1080)": `https://www.figma.com/design/LqQXlezlLArZedjB2UuLaU`. Page "0 · Redesign guide" (hand-off checklist, states board, palette); page "1 · Current screens" (the six screens at 1920×1080 with the live-3D areas marked and a notes card above each, plus empty frames for finish/results, countdown, loading, multiplayer, sign-in/account, records). This is the file the owner redesigns and hands back. |
+| Car model | The owner, in Blender, starting from the current car exported as `AEROBOOST car (current).glb` (in the owner's "Claude Projects" folder: real size in metres, +Y up, front toward +Z, wheels named by corner, materials named by part, no textures). The finished model comes back as `.glb`. |
 
 ---
 
