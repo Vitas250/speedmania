@@ -15,9 +15,9 @@ The game's design colours, carried over to the Godot version. In the web version
 
 | Name | Hex | Used for |
 |---|---|---|
-| Road | `#C7CAD1` | the road's surface between the side strips |
+| Road | `#D5D7DD` | the road's surface between the side strips |
 | Road Lines | `#2A2C30` | the road's fine-line texture, faint (15%) over Road |
-| Center Lines | `#4C5567` | the dashes down the middle of the road (red where the engine is off), the start and finish lines, the thin lines along the inside of the side strips |
+| Road Marking | `#363D49` | the dashes down the middle of the road (red where the engine is off), the start and finish lines, the thin lines along the inside of the side strips |
 
 The road, its side strips and the turbo pads share one texture: fine lines 7 cm apart running along the road, lined up so
 they run on unbroken from the road across the strips and the pads. On the road they are drawn faintly in Road Lines; on the
