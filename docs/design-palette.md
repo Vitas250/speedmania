@@ -15,7 +15,7 @@ The game's design colours, carried over to the Godot version. In the web version
 
 | Name | Hex | Used for |
 |---|---|---|
-| Road | `#363D49` | the road's surface between the side strips |
+| Road | `#21242C` | the road's surface between the side strips |
 | Road Lines | `#2A2C30` | the road's fine-line texture, faint (15%) over Road |
 | Road Marking | `#D5D7DD` | the dashes down the middle of the road (red where the engine is off), the start and finish lines, the thin lines along the inside of the side strips, the personal-best ghost (at 20%) |
 
