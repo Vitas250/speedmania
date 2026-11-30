@@ -49,8 +49,8 @@ function createSky() {
         float e = degrees(asin(clamp(d.y, -1.0, 1.0)));
         float a = degrees(atan(d.x, -d.z));
         vec3 col = skyAt(abs(e), a);
-        // Below the horizon: the sky's reflection in the glossy floor, darker toward the bottom and the right.
-        if (e < 0.0) col *= mix(1.0, 0.62, smoothstep(0.0, 1.5, -e)) * mix(1.0, 0.3, smoothstep(0.5, 14.0, -e)) * mix(1.0, 0.65, smoothstep(0.0, 35.0, a));
+        // Below the horizon: the sky's reflection in the glossy floor, darkening gradually toward the bottom and the right (no edge at the horizon).
+        if (e < 0.0) col *= mix(1.0, 0.62, smoothstep(0.0, 9.0, -e)) * mix(1.0, 0.3, smoothstep(0.5, 14.0, -e)) * mix(1.0, 0.65, smoothstep(0.0, 35.0, a));
         // Soft dark corners.
         vec2 uv = gl_FragCoord.xy / uRes - 0.5;
         col *= 1.0 - 0.62 * smoothstep(0.42, 0.9, length(uv * vec2(1.2, 1.0)));
@@ -82,21 +82,5 @@ export function createBackdrop(canvas: HTMLCanvasElement) {
     update: stadium.update,
     /** Lays the stadium out for the menu camera as it now stands. */
     layout: (camera: THREE.PerspectiveCamera, aspect: number, plan: StadiumLayout) => stadium.layout(camera, aspect, plan),
-    /** The floor's copy of the backdrop reflects softly: its own dimmer materials. */
-    soften(reflection: THREE.Object3D) {
-      const dimmed = new Map<THREE.Material, THREE.Material>();
-      reflection.traverse((object) => {
-        const item = object as THREE.Mesh | THREE.Sprite;
-        if (!item.material || Array.isArray(item.material)) return;
-        let material = dimmed.get(item.material);
-        if (!material) {
-          material = item.material.clone();
-          material.opacity *= 0.4;
-          dimmed.set(item.material, material);
-        }
-        item.material = material;
-      });
-      stadium.bind(reflection);
-    },
   };
 }

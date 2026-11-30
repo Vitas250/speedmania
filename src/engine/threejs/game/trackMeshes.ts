@@ -120,9 +120,7 @@ function merge(parts: THREE.BufferGeometry[]) {
 const BLUE = PRIMARY,
   NAVY = 0x16264a,
   RED = 0xe8483f,
-  // The white painted on the road: 8% under pure white.
-  PAINT_WHITE = 0xdfe1e6,
-  // Pure white: the start and finish lines, the Engine-Off lines, and the ramps' side strips and front band.
+  // Pure white: the Engine-Off lines, and the ramps' side strips and front band.
   LINE_WHITE = 0xffffff;
 /** How wide the thin white lines are: along the inside of each kerb, and across the road where Engine-Off starts and ends. */
 const EDGE_LINE = 0.12,
@@ -166,7 +164,7 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
     ]),
     paint,
   );
-  // A thin solid white line along the inner edge of each kerb, on the kerb itself (over its colour, whatever it is), so the
+  // A thin solid line (CENTER_LINES) along the inner edge of each kerb, on the kerb itself (over its colour, whatever it is), so the
   // blocks laid across the lane up to the kerbs (turbo pads, ramps) never cover it.
   const edgeLines = new THREE.Mesh(
     gridSweep(track, [{ s0: 0, s1: track.roadEnd }], (s) => {
@@ -182,7 +180,7 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
         ],
       ];
     }, { uv: true }),
-    createRoadPaint({ color: PAINT_WHITE, roughness: 0.6, ...FLUSH }),
+    createRoadPaint({ color: CENTER_LINES, roughness: 0.6, ...FLUSH }),
   );
   // The centre dashes, painted on the road: 8 m in every 16, CENTER_LINES, red where the engine is off.
   // They stop short of every block with markings of its own: turbo pads, start and finish lines, No-Grip and Engine-Off lines.
@@ -204,26 +202,26 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
     const W = track.half(s);
     return Array.from({ length: cells + 1 }, (_, i) => [-W + 1.5 + ((2 * W - 3) * i) / cells, 0]);
   };
-  // Start and finish lines painted across the lane.
+  // Start and finish lines painted across the lane, in the centre lines' colour.
   const lines = new THREE.Mesh(
     sweep(
       track,
       track.startS + 6,
       track.startS + 8,
       (s) => lane(s, 1),
-      () => LINE_WHITE,
+      () => CENTER_LINES,
     ),
     createRoadPaint({ vertexColors: true, roughness: 0.7, ...FLUSH }, false),
   );
   group.add(lines);
-  // The finish: the same plain white line as the start (it was a checkered band).
+  // The finish: the same plain line as the start (it was a checkered band).
   const finishLine = new THREE.Mesh(
     sweep(
       track,
       track.finishS,
       track.finishS + 2,
       (s) => lane(s, 1),
-      () => LINE_WHITE,
+      () => CENTER_LINES,
     ),
     lines.material,
   );
