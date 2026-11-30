@@ -1,7 +1,13 @@
 # SPEEDMANIA car physics: specification for the Godot port
 
-Source of truth: branch `feat/rapier-physics`, commit `889de32` (web version, TypeScript + Three.js +
-`@dimforge/rapier3d-deterministic-compat` 0.21.0; the game's only physics since the old one was removed).
+Source of truth: `main`, physics last changed in commit `e965c08` (web version, TypeScript + Three.js +
+`@dimforge/rapier3d-deterministic-compat` 0.21.0; the game's only physics since the old one was removed). Written at
+`889de32` and kept up to date with every physics change since (leaning, wall-hit cost, no speed slide, reverse after a
+drift). The test baseline (`tools/physics-tests/baseline/`) is from `e965c08`.
+
+**Read section 16 first.** It says how the Godot game is to be built from this document: the car's *feel* rules carry
+over as they are, but the collision workarounds of the web version (analytic walls, energy clamp, substeps and the like)
+are replaced by solid collision shapes the physics engine handles itself. Sections 1-15 describe the web version as it is.
 Files described: `src/engine/threejs/game/rapier/{car,walls,colliders,scenery,mapping,drive,mode}.ts`,
 `src/engine/threejs/game/{physics,sim,track,carShape,gateShape,gearbox,skidMarks,engineModel}.ts`.
 
@@ -110,6 +116,9 @@ non-free and a free pose there is no blend (t = 1).
 - Note: the game code itself uses JavaScript `Math.sin/cos/exp/atan2/sqrt`; those are not guaranteed bit-identical across
   platforms either, so the existing determinism is "same build, same machine" in practice. Unclear in code whether
   cross-platform determinism was ever verified.
+- **Decided for the Godot game: cross-platform determinism is required.** Records will later be verified by replaying the
+  player's inputs on a server (a different machine and OS from the player's), so a replay must give bit-identical results
+  everywhere. See 16.2.
 
 ---
 
@@ -788,7 +797,7 @@ test). A drift starts only with the brake. Anything below that mentions SLIDE, `
 | `swing` | `0.1` s | slip aim eases out |
 | `unswing` | `0.25` s | slip aim eases back |
 | `settle` | `0.15` s | path turning eases back toward the steering's |
-| `aligned` | `0.6` rad | drift share held ≥ \|slip\|/aligned while fading |
+| `aligned` | `0.6` rad | drift share held ≥ \|slip\|/aligned while fading, **only going forward** (`speed > 1` and `\|slip\| < π/2`; reversing, the path runs opposite the nose, which read as a half-turn slide and held the drift for good: the car then reversed at a crawl, test `revdrift`) |
 | `inLine` | `0.035` rad | nose hold while fading (7.14) |
 | `bend` | `1` | path turn × (1 + bend × angle) |
 | `trim` | `0.15` | trim gain |
@@ -1542,23 +1551,25 @@ Each line: the rule or constant, and the bug it prevents. Keep these when portin
 
 ## 14. Reference results
 
-The acceptance test. The scripts are in `tools/physics-tests/` (see its README); their full output for commit `889de32`
-is in `tools/physics-tests/baseline/`. A port reproduces the car when its own versions of these tests give these
+The acceptance test. The scripts are in `tools/physics-tests/` (see its README); their full output for commit `e965c08`
+is in `tools/physics-tests/baseline/`, which is the authority if it and this summary ever differ. A port reproduces the car when its own versions of these tests give these
 numbers, or better, and the laps come within a few tenths of a second. Flagged runs are not all bugs: each script flags
 anything worth a look, and the counts below are the accepted level.
 
-**Laps** (flat-out test driver, `laps.mts`; times in seconds, top speed in km/h):
+**Laps** (flat-out test driver, `laps.mts`; times in seconds, top speed in km/h; `*` = see `baseline/laps.txt`):
 
 | Track | Result | Track | Result |
 |---|---|---|---|
-| 1 | 19.5 s, top 535 | 9 | 35.1 s, top 557, 1 slide |
-| 2 | 21.5 s, top 623 | 10 | 35.6 s, top 587 |
-| 3 | 22.3 s, top 561 | 11 | 37.0 s, top 541, 1 slide |
-| 4 | 29.3 s, top 523 | 12 | 37.1 s, top 553, 1 slide |
-| 5 | 31.1 s, top 506, 1 slide | 13 | 46.0 s, top 565 |
-| 6 | 33.6 s, top 495, 3 crashes (max 107 km/h) | 14 | 47.1-47.5 s, top 554 (6 of 7 start offsets; one flips at s2577) |
-| 7 | 32.1 s, top 590 | 15 | usually DNF: clips the CP4 arch after the Engine-Off jump (open item) |
-| 8 | 34.5-45.9 s, top 521-533 (some runs flip on the last jump: open item) | | |
+| 1 | 19.5 s, top 535 | 9* | 37.0 s, top 527 |
+| 2 | 21.5 s, top 623 | 10 | 38.7 s, top 548 |
+| 3 | 22.7 s, top 549 | 11 | 38.7 s, top 504, 1 crash (59 km/h) |
+| 4 | 31.7 s, top 475 | 12* | 39.3 s, top 535, 1 crash (62 km/h) |
+| 5 | 32.5 s, top 477 | 13 | 51.0 s, top 528 |
+| 6 | 38.0 s, top 463, 4 crashes (max 232 km/h) | 14 | DNF at s2577 of 5800 (flips there; other start offsets finish) |
+| 7* | 33.2 s, top 562 | 15* | DNF at s5402 of 5406, 2 crashes, 1 flip (open item) |
+| 8 | 35.7 s, top 523 | | |
+
+These are the test driver's laps, not the champion times (those are set by `champion.mts` and live in `tracks.ts`).
 
 The test driver is chaotic at 500 km/h: a 1 cm different start can change a lap (`laps_ev.mts` with `JIT`). Compare
 over several start offsets.
@@ -1567,6 +1578,33 @@ over several start offsets.
 
 | Test | Accepted result |
 |---|---|
+| `wallhit` | 0 / 270 hits flagged |
+| `curvehit` | 30 / 279 curve runs flagged |
+| `presshit` | 0 / 372 |
+| `gap` | 7 / 340 flagged; a touching car's sides run 1.7 cm off the wall (median), 4.6 cm (90%) |
+| `rampside` | 0 / 276 pushed by an invisible wall; 257 fly over the barrier |
+| `ends` | 0 / 540 end-wall runs through; 1 / 539 grass drives pushed by a wall that isn't there |
+| `outside` | 0 / 270 |
+| `loopalong` / `loopout` | 0 / 48, 0 / 256 |
+| `gatehit` | 0 / 1008 |
+| `landall2` | 7 / 450 landings flagged |
+| `roam` | 0 / 600 flagged (271 runs hit something hard) |
+| `online` | 0 / 350 wrong, 0 onRoad mismatches |
+| `wrstart` | 0 speed reversals > 1 m/s; highest 0.05 m above the road |
+| `land12` | 27 landings: 99 stalled steps, none rolled past 30°, no crash over 100 km/h (worst 75), mean slowest 378 km/h |
+| `drifthug` | 31 / 352 drift runs flagged |
+| `tyrecap` | 0 cm: no tyre sinks into a barrier top |
+| `capland` | 25 / 32 wall-top landings flagged (this test flags any throw, roll or spin; see baseline for each) |
+| `straddle` | half on a barrier (`off0.3`): drives off in most runs; fully beached (`off0.6`) on one side drives off, on the other it stands on its tail (stuck, as a real car would be) |
+| `grassroll` | 3 / 32 tilted grass landings flagged; tyres sink at most a few cm while leaning |
+| `tiltsteer` | 0 / 24: no steering effect on a car leaning past 45° |
+| `turnrate` | a held turn at 300-540 km/h never tightens after settling (worst rise 0.0 °/s); e.g. 540 km/h full lock 45.8 → 44.6 °/s over 2 s |
+| `wallcost` | glancing hits cost about 1-3% at 3°, 7% at 6°, 15-17% at 10°, 25% at 15°; riding a bend's outer wall is always slower than driving it clean (see baseline) |
+| `revdrift` | 0 / 18: the car always reverses normally after a drift into a wall |
+| `rampedge` | the car always lands on the grass outside the ramp, never inside it; some runs end under the bridge where it stands high on pillars (open there by design) |
+| `scrape` | per track, speed (mean / end, km/h) and wall-touch share; see baseline |
+
+---|---|
 | `wallhit` | 0 / 270 hits flagged |
 | `curvehit` | 33 / 279 curve runs flagged |
 | `presshit` | 0 / 372 |
@@ -1597,12 +1635,18 @@ over several start offsets.
 No `TODO`/`FIXME` comments exist in the physics code. Open items from the commit history:
 
 - Landings on wall tops at 250/327/434 km/h: 5 of 48 thrown more than 3 m (crashes into a stand's end at 434 km/h, or
-  tipping off over the edge) (commit `bb6d0fc`).
+  tipping off over the edge) (commit `bb6d0fc`; the stands have since been removed, floodlight masts remain).
 - Landing stall on track 12's jump onto the wall ride reduced, not gone: 88 held-back steps over 27 landings (was 233)
   (commit `a3c28d5`).
 - Track 15: the flat-out test driver clips the CP4 arch (s3630) after the 3 m Engine-Off jump at about 470 km/h.
 - Track 8: the flat-out test driver sometimes tips over when its last jump lands half on the barrier.
-- Crashes into a stand's end at about 434 km/h can deflect the car upward (energy-neutral, but looks odd).
+- Crashes into a stand's end at about 434 km/h could deflect the car upward (energy-neutral, but looked odd). The stands
+  are gone; the same can happen against any solid the analytic walls do not cover.
+- Reported in play (2026-11-30): a car starting against a barrier in a corner and turning on the spot can push a tyre or
+  its body into the barrier, and some fast hits still look wrong. Cause: the side walls are not solids for Rapier but the
+  analytic point pushes of section 9, which test a fixed set of points (the parts between them are not tested) and ease
+  a deep overlap out by at most `CORRECT` = 0.1 m a step. Not fixed in the web version; the Godot game builds the walls as
+  solids instead (section 16).
 - Undecided: lengthen the wall-ride twist from 110 m to 220 m. At 480 km/h the 110 m twist throws the car up toward the
   wall ride's top edge at about 5 g (real physics of that shape); 220 m rides clean in tests but changes the look.
 - Wheels are fixed to the body in the drawn car; the tyre solids are cut while upright for that reason (5.5). Moving the
@@ -1636,3 +1680,123 @@ Inconsistencies found while writing this spec (decide which is intended):
 10. `CarWorld` has a doubled doc comment (the world's and the tyre's), and the `shell` field's doc says "The car's
     body, and its turning inertia" (the inertia is a separate field). Cosmetic.
 11. `DRIFT`'s comment does not mention `inLine` (0.035), which holds the nose while fading out (7.14).
+
+---
+
+## 16. Building it in Godot: the engine handles collisions, the car keeps its feel
+
+Decided with the game's owner on 2026-11-30. This section overrides sections 1-15 wherever they say how *collisions* are
+done; it does not change how the car *drives*.
+
+### 16.1 The rule
+
+- **The car's feel carries over unchanged**: every rule and number that makes the car drive the way it does (the list in
+  16.3, "Feel"). These are the game's design, not workarounds.
+- **Collisions are the physics engine's job.** The web version had to work around Rapier's thin triangle-mesh walls (the
+  car caught on the seams between triangles and was flung), so it took the side walls and their tops away from Rapier and
+  pushed the car off them with its own code, then added more rules to cover what that missed. Those are patches (16.3,
+  "Patch"). In Godot, every wall, barrier top, end wall and scenery piece is a **solid with real volume**, the car collides
+  with its **full shape**, and the patches start out **absent**.
+- **A patch comes back only if a test proves it is needed**, and then it is written down here with the exact failure it
+  fixes and the test that shows it. "Fewer rules" is the goal; "no rules at all" is not a promise.
+- **Collisions must behave realistically**: a wall always stops the car, at any speed and angle, including a car turning
+  on the spot against it; a hit gives back a little speed (a real barrier is not a trampoline); sliding along a wall loses
+  speed by friction; a car hit hard enough may spin, lift or roll as a real car would. The *feel* of a wall hit (how much
+  speed it costs) is tuned to the web numbers (16.5) with the engine's friction and bounce and the wall-hit cost rule
+  (`HIT`, 9.2b), never with point pushes.
+
+### 16.2 Engine and determinism
+
+- **Rapier**, through the Godot Rapier add-on (appsinacup `godot-rapier-physics`), with its **cross-platform deterministic**
+  build. Not Godot's Jolt: Godot's Jolt build is not cross-platform deterministic, and records are to be verified later by
+  replaying the player's inputs on a server (2.6). Not Godot's `VehicleBody3D` (it cannot do the wheel model below).
+- No car-to-car collisions, ever. Each player's car is simulated on its own machine; the server only replays a submitted
+  record afterwards. So nothing needs to run in lock-step during a race.
+- Fixed 60 Hz physics tick (`STEP`), the only clock the car uses. Nothing frame-rate-dependent may reach the car. In the web
+  version the keyboard steering ramp (11.3) runs per rendered frame: in Godot it runs per physics step, so a replay of
+  the inputs reproduces it.
+- **Record inputs from the first release**: per step, the throttle, brake, steer (after the ramp) and any other control
+  (respawn; boost when it exists), next to the pose ghost (2.6). Records set before input recording exists can never be
+  verified.
+- The car's own per-step maths must be deterministic across platforms too, not just Rapier: avoid platform maths
+  libraries whose `sin`/`cos`/`exp`/`atan2` can differ between systems. The safest place for the car's step is next to
+  Rapier in the same deterministic layer (Rust), with the rest of the game in GDScript. Decide in the prototype; verify
+  by running the same input recording on macOS, Windows and Linux and comparing the final pose bit for bit.
+- Wheels: the add-on does not expose Rapier's ray-cast vehicle controller, so the wheels and suspension are rebuilt to
+  behave as section 6 describes (6.6 warns about the suspension force calibration).
+
+### 16.3 Every rule: keep (feel), drop (patch), or re-check
+
+**Feel: keep as written, same numbers.**
+
+| Section | Rule |
+|---|---|
+| 2 | Units, axes, `STEP` 1/60 s, `GRAVITY` 32 m/s² |
+| 3 | The track model, `s`/`lat`/`above`, `onRoad`, special sections |
+| 5.1-5.3 | Mass, inertia, centre of mass, the car's outline shape |
+| 6 | Wheels and suspension behaviour (rebuilt, see 16.2) |
+| 7.1-7.17 | The driving model in its step order: gearbox, engine, brakes and ABS, air drag, downforce, grip budget, turbo pads, side grip and friction slip, drift scrub, the drift state machine (with the forward-only fade hold), front wheel angle, the turn about the car's up, surfaces (asphalt 1, grass 0.55, No-Grip 0.15), ice |
+| 8.1-8.5 | Airborne vs touching, landing, planted (HOLD), anti-roll and anti-pitch |
+| 8.6 | keepUpright (the arcade "the car stays on its wheels" help; feel, but re-check it is not hiding collision problems) |
+| 8.7 | `LEANING`: grip, steering, anti-roll and keepUpright fade out as the car leans past 20-45° |
+| 9.2b | `HIT`: what touching a wall costs (`cost 0.25`, `from 1`, `scrape 0.2`), applied at the centre of mass from the engine's contact with the wall instead of from `pushOffWalls` |
+| 9.3 | driveOnTop: a car standing on its tyres on a barrier top can drive off it (re-check: with solid tops the tyres may stand on them directly) |
+| 11 | Race logic: checkpoints and finish from either side in any order as the car's leading end reaches the arch middle, pedals, steering ramp (per physics step now), step report, respawn |
+| 12 | Skid marks |
+
+**Patch: do not build at first; bring back only if a test fails without it (16.1).**
+
+| Section | Web workaround | Godot instead |
+|---|---|---|
+| 4.3 | Side wall faces as thin triangle meshes, caps left out | Each barrier as **solid convex pieces** (one box or convex hull per stretch, the face, the cap and the outer side together, slightly overlapping their neighbours, a few metres long on curves), matching the drawn barrier |
+| 9 intro, 9.1 | `pushOffWalls`: point pushes on a fixed list of points down the car's sides, `ROUNDS`, `CORRECT` 0.1 m/step ease-out, push only turns the car about its up | The engine's contact between the car's full shape and the solid walls. `BOUNCE` 0.12 and `DRAG` 0.3 become the wall material's **restitution** and **friction**, tuned until the wall tests match (16.5) |
+| 9.2 | Analytic wall tops: probe points over the car's hull, tyres and floor, `TOP` reach/firm | The solid barrier's top face |
+| 9.4 | Analytic code skipping past the end walls | Nothing needed (end walls are solids already) |
+| 10.1 | `SUBSTEP`: up to 8 shorter steps while the body slides (seam stalls on trimesh) | Rapier's continuous collision detection on the car, solver iterations, and smooth road geometry. Re-check with `land12` and `landall2` |
+| 10.2 | `keepEnergy`: clamp energy a collision adds (Rapier pushing a wedged car out at tens of m/s) | Try without. If the engine ever adds energy, prefer fixing the geometry; keep the clamp only as a last-resort guard, documented |
+| 5.4 | Floor as a rounded box (`EDGE` 0.02) so it slides over trimesh seams | Re-test with a plain box; the road stays a mesh (loops, banks), so this one may stay |
+| 5.5 | Tyre solids cut while upright, because the drawn wheels do not move with the springs | Move the drawn wheels and the tyre solids with the suspension, so the tyres are full shapes all the time (open item, 15) |
+
+**Engine settings, not rules.**
+
+| Section | Note |
+|---|---|
+| 4.1 | Collision groups as listed |
+| 4.2 | The road surface stays a triangle mesh (it cannot be convex: loops, banks, wall rides); use the add-on's internal-edge smoothing (the equivalent of `FIX_INTERNAL_EDGES`) |
+| 4.4-4.6 | Deck underside, scenery solids and grass as described (they are solids already) |
+
+### 16.4 Collision geometry
+
+- Every solid the car can touch is a **closed volume**: boxes, convex hulls, capsules. Thin single-sided surfaces only for
+  the drivable road (the wheels' rays and the car's floor meet it), never for walls.
+- Barriers follow the road's rows (`roadRows`) so solid and drawn barrier match; pieces overlap a little so there is no gap
+  or step between them. If seams between pieces ever catch a sliding car, merge longer straight runs into one piece.
+- The car: its outline hull (5.3), floor (5.4) and four full tyre solids (5.5, moving with the suspension); continuous
+  collision detection on.
+- Loops and wall rides: their road is drivable mesh; their side barriers and deck undersides are solids like any other.
+
+### 16.5 Tests: what "done" means
+
+The web tests are the reference (section 14). In Godot each is rewritten against the same tracks and the same numbers:
+
+- **Feel tests must match** the web numbers: `laps` (within a few tenths), `turnrate`, `wallcost`, `scrape`, `drifthug`,
+  `revdrift`, `tiltsteer`, `wrstart`, `online`, the checkpoint and finish rules.
+- **Collision tests must be at least as good**, judged by realism, not by copying patch behaviour: `wallhit`, `curvehit`,
+  `presshit`, `gap` (nothing visibly inside a wall), `ends`, `outside`, `loopalong`, `loopout`, `gatehit`, `rampside`
+  (no invisible walls), `landall2`, `land12`, `roam`, `tyrecap`, `capland`, `straddle`, `grassroll`, `rampedge`.
+- **New tests** for what the web version gets wrong:
+  - **Turn on the spot against a barrier**: start touching a wall (side, nose, tail, in a corner of a curve), full lock
+    both ways, with gas, brake and reverse, on every track's straights and tightest curves. Nothing of the car may end
+    up inside the barrier (body or tyres, measured on the solid shapes), at any step.
+  - **High-speed hits**: head-on and 5-60° into barriers, end walls, arch feet, pillars and masts at 100, 300 and 480 km/h:
+    never through, never launched into the air by the contact alone, speed loss in line with `wallcost`.
+  - **Determinism**: one recorded input run per track replayed on macOS, Windows and Linux: identical final pose.
+- First target: **track 15 ("Final Gauntlet")**, the first track built in Godot; it has every element (loop, banked turns,
+  chicane, two No-Grip patches, Red Turbo into a tunnel and wall ride, Engine-Off with a jump, narrow bridge with a pier
+  drop, last big jump).
+
+### 16.6 Added in Godot only
+
+**Boost** is a new feature of the Godot game, not of the web version. It is designed and tuned after track 15 passes the
+tests above, so the port is checked against an unchanged car first. Its rules, numbers and tests are added to this
+document when they are decided.
