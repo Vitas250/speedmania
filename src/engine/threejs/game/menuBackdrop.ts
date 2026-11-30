@@ -50,7 +50,7 @@ function createSky() {
         float a = degrees(atan(d.x, -d.z));
         vec3 col = skyAt(abs(e), a);
         // Below the horizon: the sky's reflection in the glossy floor, darkening gradually toward the bottom and the right (no edge at the horizon).
-        if (e < 0.0) col *= mix(1.0, 0.62, smoothstep(0.0, 9.0, -e)) * mix(1.0, 0.3, smoothstep(0.5, 14.0, -e)) * mix(1.0, 0.65, smoothstep(0.0, 35.0, a));
+        if (e < 0.0) col *= mix(1.0, 0.62, smoothstep(0.0, 9.0, -e)) * mix(1.0, 0.3, smoothstep(0.5, 14.0, -e)) * mix(1.0, 0.65, smoothstep(0.0, 35.0, a) * smoothstep(0.0, 9.0, -e));
         // Soft dark corners.
         vec2 uv = gl_FragCoord.xy / uRes - 0.5;
         col *= 1.0 - 0.62 * smoothstep(0.42, 0.9, length(uv * vec2(1.2, 1.0)));
