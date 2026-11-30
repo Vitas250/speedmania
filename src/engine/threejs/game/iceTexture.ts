@@ -1,11 +1,15 @@
 import * as THREE from "three";
-import { DEEPER_TEAL, ICE, TEAL, css } from "./palette.ts";
+import { DEEPER_TEAL, ICE, ROAD, ROAD_LINES, TEAL, css } from "./palette.ts";
+import { FINE_LINES, FINE_LINES_NORMAL } from "./fineLines.ts";
+import type { Span } from "./track.ts";
 import { ROAD_NOISE, ROAD_VERTEX, reflectionsOnly } from "./asphalt.ts";
 import { addLampPools } from "./lampPools.ts";
 
 /** Texels per side of the ice tile, and the metres of road it covers (about 4 mm a texel). */
 const SIZE = 2048;
 const TILE = 8;
+/** Metres over which each end of an ice patch blends from the road into the ice. */
+const FADE = 6;
 /** Metres of road one repeat of the diagonal waves covers: 2.5 tiles, so the waves are big and spread out. */
 const WAVE_TILE = 20;
 
@@ -107,19 +111,40 @@ function iceTexture() {
   return texture;
 }
 
+/** Marks each point of an ice patch's geometry with how far it lies from the patch's nearer end, for the fade. */
+export function markIceEnds(geometry: THREE.BufferGeometry, spans: Span[]) {
+  const road = geometry.getAttribute("aRoad");
+  const ends = new Float32Array(road.count);
+  for (let i = 0; i < road.count; i++) {
+    const s = road.getY(i);
+    const span = spans.find((entry) => s >= entry.s0 - 0.01 && s <= entry.s1 + 0.01) ?? spans[0];
+    ends[i] = Math.max(0, Math.min(s - span.s0, span.s1 - s));
+  }
+  geometry.setAttribute("aIceEnd", new THREE.BufferAttribute(ends, 1));
+  return geometry;
+}
+
 /**
  * The No-Grip ice: glossy, the painted ice tile on the road's own metres (the geometry's `aRoad`), blended with a
- * rescaled copy of itself over a slow noise, so no repeat shows down a long patch. Lit as the road is.
+ * rescaled copy of itself over a slow noise, so no repeat shows down a long patch. Lit as the road is. Over the first and
+ * last FADE metres of a patch (the geometry's `aIceEnd`, see markIceEnds) it turns smoothly into the road itself: the
+ * road's colour, fine lines, finish and reflection, so there is no hard edge where the ice starts and ends.
  */
 export function createIceMaterial(envMap: THREE.Texture, params: THREE.MeshStandardMaterialParameters) {
-  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0, envMap, envMapIntensity: 0.3, ...params });
+  // The road's finish (asphalt.ts); the ice is glossier, with half its reflection.
+  const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0, envMap, envMapIntensity: 0.6, ...params });
   material.onBeforeCompile = (shader) => {
     ROAD_VERTEX(shader);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float aIceEnd;\nvarying float vIceEnd;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvIceEnd = aIceEnd;");
+    shader.uniforms.uRoad = { value: new THREE.Color(ROAD) };
+    shader.uniforms.uRoadLines = { value: new THREE.Color(ROAD_LINES) };
     shader.uniforms.uIce = { value: iceTexture() };
     shader.uniforms.uTeal = { value: new THREE.Color(TEAL) };
     shader.uniforms.uDeepTeal = { value: new THREE.Color(DEEPER_TEAL) };
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${ROAD_NOISE}\nuniform sampler2D uIce;\nuniform vec3 uTeal;\nuniform vec3 uDeepTeal;`)
+      .replace("#include <common>", `#include <common>\n${ROAD_NOISE}\nuniform sampler2D uIce;\nuniform vec3 uTeal;\nuniform vec3 uDeepTeal;\nuniform vec3 uRoad;\nuniform vec3 uRoadLines;\nvarying float vIceEnd;\nfloat iceK;\n${FINE_LINES}`)
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -139,8 +164,16 @@ export function createIceMaterial(envMap: THREE.Texture, params: THREE.MeshStand
   diffuseColor.rgb = mix(diffuseColor.rgb, uTeal, crestA * 0.34);
   diffuseColor.rgb = mix(diffuseColor.rgb, uDeepTeal, crestB * 0.22);
   diffuseColor.rgb = mix(diffuseColor.rgb, uTeal, crestC * 0.16);
+  // Near each end, the road itself, turning into the ice.
+  iceK = smoothstep(0.0, ${FADE.toFixed(1)}, vIceEnd);
+  vec3 roadLook = fineRoad(vRoad, uRoad, uRoadLines);
+  fineH *= 1.0 - iceK;
+  diffuseColor.rgb = mix(roadLook, diffuseColor.rgb, iceK);
 }`,
-      );
+      )
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.25, iceK);")
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${FINE_LINES_NORMAL}`)
+      .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\nradiance *= mix(1.0, 0.5, iceK);");
     reflectionsOnly(shader);
     addLampPools(shader);
   };

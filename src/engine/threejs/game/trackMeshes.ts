@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { ROAD_MARKING, PRIMARY } from "./palette.ts";
-import { createIceMaterial } from "./iceTexture.ts";
+import { createIceMaterial, markIceEnds } from "./iceTexture.ts";
 import { addLampPools } from "./lampPools.ts";
 import { reflectionsOnly } from "./asphalt.ts";
 import { type Span, type Track, type TrackPoint } from "./track.ts";
@@ -346,12 +346,12 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
     const sheet = (s: number) => lane(s, 1);
     const iceMaterial = createIceMaterial(envMap, FLUSH);
     const ice = new THREE.Mesh(
-      sweepAll(
+      markIceEnds(sweepAll(
         track,
         track.noGrip,
         sheet,
         () => 0xffffff,
-      ),
+      ), track.noGrip),
       iceMaterial,
     );
     ice.receiveShadow = true;
