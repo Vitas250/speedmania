@@ -69,7 +69,8 @@ export function createMenuStage(canvas: HTMLCanvasElement) {
     if ((object as THREE.Sprite).isSprite) object.scale.y *= 1.8;
   });
   const turntables = [turntable, lower.getObjectByName("turntable")!];
-  backdrop.soften(lower.getObjectByName("backdrop")!);
+  // The floor mirrors only the car and its turntable: the stadium's rings, lamps and particles have no reflection.
+  lower.remove(lower.getObjectByName("backdrop")!);
 
   // Mirror floor: as before round the car; farther out a dark glossy blue glass (darker to the right and
   // toward the camera) that lets the rings, lamps and green horizon show through, melting into the sky's
@@ -116,8 +117,10 @@ export function createMenuStage(canvas: HTMLCanvasElement) {
         [0, "rgb(165,165,165)"],
         [0.03, "rgb(168,168,168)"],
         [0.25, "rgb(190,190,190)"],
-        [0.55, "rgb(150,150,150)"],
-        [0.85, "rgb(50,50,50)"],
+        // A long, gentle fade: far off the floor's edge squeezes into a few pixels, so a short fade there read as a line.
+        [0.4, "rgb(140,140,140)"],
+        [0.6, "rgb(70,70,70)"],
+        [0.8, "rgb(25,25,25)"],
         [1, "rgb(0,0,0)"],
       ]),
     }),

@@ -19,11 +19,11 @@ export const NAVY = 0x0e2b5c;
 export const DARK_NAVY = 0x0a1f45;
 
 /** Road: the road's surface between the kerbs. */
-export const ROAD = 0xe3e5e8;
+export const ROAD = 0xc7cad1;
 /** Road lines: the road's fine lines (its texture), drawn faintly (15%) over the road colour. */
 export const ROAD_LINES = 0x2a2c30;
-/** Centre lines: the dashes down the middle of the road. */
-export const CENTER_LINES = 0x363d49;
+/** Centre lines: the dashes down the middle of the road, the start and finish lines, and the thin lines along the side strips. */
+export const CENTER_LINES = 0x4c5567;
 
 /** The No-Grip ice: the default colour at 15% over the road. */
 export const ICE = PRIMARY;
