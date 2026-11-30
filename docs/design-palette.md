@@ -27,8 +27,8 @@ strips and pads they are a light shading of the strip's or pad's own colour.
 
 | Name | Hex | Used for |
 |---|---|---|
-| Light Teal | `#C9F6FA` | the menu's flying particles, the car stand's inner ring and halo, the diamond's top face |
-| Teal | `#5CC3DC` | the car stand's edge, the menu background's horizon glow, the diamond's lit facets |
+| Light Teal | `#C9F6FA` | the menu's flying particles, the car stand's edge, inner ring and halo, the diamond's top face |
+| Teal | `#5CC3DC` | the menu background's horizon glow, the diamond's lit facets |
 | Deeper Teal | `#2A86AD` | the start arch's word and arrows, the diamond's mid facets |
 | Ocean Blue | `#1F6996` | the diamond's outline |
 | Navy | `#0E2B5C` | the diamond's shadowed facets |

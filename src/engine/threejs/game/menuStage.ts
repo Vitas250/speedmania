@@ -44,8 +44,8 @@ export function createMenuStage(canvas: HTMLCanvasElement) {
   group.add(backdrop.sky);
   upper.add(backdrop.mirrored);
 
-  // Turntable with a teal edge and a light teal halo spilling onto the floor.
-  const edge = new THREE.MeshBasicMaterial({ color: TEAL });
+  // Turntable with a light teal edge and halo spilling onto the floor.
+  const edge = new THREE.MeshBasicMaterial({ color: LIGHT_TEAL });
   const turntable = createTurntable(edge);
   const haloMaterial = glowMaterial(
     radial([
