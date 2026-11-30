@@ -6,12 +6,14 @@ import { addLampPools } from "./lampPools.ts";
 /** Texels per side of the ice tile, and the metres of road it covers (about 4 mm a texel). */
 const SIZE = 2048;
 const TILE = 8;
+/** Metres of road one repeat of the diagonal waves covers: 2.5 tiles, so the waves are big and spread out. */
+const WAVE_TILE = 20;
 
 let cached: THREE.CanvasTexture | null = null;
 
 /**
- * One seamless tile of skating-rink ice, painted once and shared: light teal, with soft cloudy frost, clearer deeper ice
- * in soft diagonal waves, a few faint curved skate scratches, fine specks and an all-over grain. Every stroke is drawn
+ * One seamless tile of skating-rink ice, painted once and shared: light teal, with soft cloudy frost, a few faint curved
+ * skate scratches, fine specks and an all-over grain. (The diagonal waves are drawn over it in the material, larger.) Every stroke is drawn
  * again across each edge it crosses, so the tile repeats with no seam.
  */
 function iceTexture() {
@@ -48,37 +50,6 @@ function iceTexture() {
   // Milky frost over it.
   for (let i = 0; i < 40; i++) blob(0xffffff, 0.06 + random() * 0.12, random() * SIZE, random() * SIZE, 60 + random() * 300, 40 + random() * 200);
 
-  const pixels = c.getImageData(0, 0, SIZE, SIZE),
-    data = pixels.data;
-  const teal = new THREE.Color(TEAL),
-    deep = new THREE.Color(DEEPER_TEAL);
-  const [tr, tg, tb] = [teal.r, teal.g, teal.b].map((v) => v * 255),
-    [dr, dg, db] = [deep.r, deep.g, deep.b].map((v) => v * 255);
-  // Clearer, deeper ice in soft diagonal waves (in place of round dark patches). Each wave is a sine across the tile with
-  // whole-number turns along both sides, bent by more whole-number sines, so it wraps seamlessly; its crest is a soft ridge.
-  const TAU = Math.PI * 2;
-  const waves = [
-    { kx: 3, ky: 4, amount: 0.34, color: [tr, tg, tb], phase: random() * TAU, sharp: 5 },
-    { kx: 2, ky: 3, amount: 0.22, color: [dr, dg, db], phase: random() * TAU, sharp: 8 },
-    { kx: 5, ky: 6, amount: 0.16, color: [tr, tg, tb], phase: random() * TAU, sharp: 6 },
-  ];
-  for (let y = 0; y < SIZE; y++) {
-    const v = y / SIZE;
-    for (let x = 0; x < SIZE; x++) {
-      const u = x / SIZE,
-        i = (y * SIZE + x) * 4;
-      // A slow wobble, the same for every wave, so they bend together like ripples.
-      const bend = 0.6 * Math.sin(TAU * (u + 2 * v) + 1.3) + 0.35 * Math.sin(TAU * (3 * u - v) + 0.4);
-      for (const wave of waves) {
-        const crest = (0.5 + 0.5 * Math.sin(TAU * (wave.kx * u + wave.ky * v) + bend + wave.phase)) ** wave.sharp;
-        const k = crest * wave.amount;
-        data[i] += (wave.color[0] - data[i]) * k;
-        data[i + 1] += (wave.color[1] - data[i + 1]) * k;
-        data[i + 2] += (wave.color[2] - data[i + 2]) * k;
-      }
-    }
-  }
-  c.putImageData(pixels, 0, 0);
 
   // Skate scratches: fewer and gentler, thin and faint, mostly along the road (the tile's height).
   c.lineCap = "round";
@@ -145,17 +116,29 @@ export function createIceMaterial(envMap: THREE.Texture, params: THREE.MeshStand
   material.onBeforeCompile = (shader) => {
     ROAD_VERTEX(shader);
     shader.uniforms.uIce = { value: iceTexture() };
+    shader.uniforms.uTeal = { value: new THREE.Color(TEAL) };
+    shader.uniforms.uDeepTeal = { value: new THREE.Color(DEEPER_TEAL) };
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${ROAD_NOISE}\nuniform sampler2D uIce;`)
+      .replace("#include <common>", `#include <common>\n${ROAD_NOISE}\nuniform sampler2D uIce;\nuniform vec3 uTeal;\nuniform vec3 uDeepTeal;`)
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
 {
   vec2 iceUv = vRoad / ${TILE.toFixed(1)};
   vec4 iceA = texture2D(uIce, iceUv);
-  // Not turned, so the waves keep one direction.
+  // Not turned, so the scratches keep running along the road.
   vec4 iceB = texture2D(uIce, iceUv * 0.73 + vec2(0.37, 0.61));
   diffuseColor.rgb *= mix(iceA.rgb, iceB.rgb, smoothstep(0.3, 0.7, roadNoise(vRoad * 0.12)));
+  // Clearer, deeper ice in soft diagonal waves: sines across the road at a slant, bent together by a slow wobble like
+  // ripples, each crest a soft ridge of Teal or Deeper Teal.
+  vec2 w = vRoad / ${WAVE_TILE.toFixed(1)};
+  float bend = 0.6 * sin(6.2831853 * (w.x + 2.0 * w.y) + 1.3) + 0.35 * sin(6.2831853 * (3.0 * w.x - w.y) + 0.4);
+  float crestA = pow(0.5 + 0.5 * sin(6.2831853 * (3.0 * w.x + 4.0 * w.y) + bend + 1.1), 5.0);
+  float crestB = pow(0.5 + 0.5 * sin(6.2831853 * (2.0 * w.x + 3.0 * w.y) + bend + 4.0), 8.0);
+  float crestC = pow(0.5 + 0.5 * sin(6.2831853 * (5.0 * w.x + 6.0 * w.y) + bend + 2.6), 6.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uTeal, crestA * 0.34);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uDeepTeal, crestB * 0.22);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uTeal, crestC * 0.16);
 }`,
       );
     reflectionsOnly(shader);
