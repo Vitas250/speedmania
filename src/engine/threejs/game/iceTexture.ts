@@ -9,7 +9,7 @@ import { addLampPools } from "./lampPools.ts";
 const SIZE = 2048;
 const TILE = 8;
 /** Metres over which each end of an ice patch blends from the road into the ice. */
-const FADE = 6;
+const FADE = 20;
 /** Metres of road one repeat of the diagonal waves covers: 2.5 tiles, so the waves are big and spread out. */
 const WAVE_TILE = 20;
 
