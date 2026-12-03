@@ -1,8 +1,8 @@
 # Physics regression tests (Rapier car)
 
 Headless scripts that drive the Rapier car (`src/engine/threejs/game/rapier/`) through the real tracks with Node, no
-browser. They are the acceptance test for any physics change, and for the Godot port (`docs/physics-spec.md`,
-"Reference results"). `baseline/` holds their output for the current physics.
+browser. They are the acceptance test for any physics change (`docs/physics-spec.md`, "Reference
+results"). `baseline/` holds their output for the current physics.
 
 Run everything (a few minutes, from the repo root):
 

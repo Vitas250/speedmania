@@ -1,6 +1,6 @@
 # Design palette
 
-The game's design colours, carried over to the Godot version. In the web version they live in
+The game's design colours. They live in
 `src/engine/threejs/game/palette.ts` (and the menus' CSS variables in `src/engine/threejs/ui/speed.css`).
 
 ## Main colours
