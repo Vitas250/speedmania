@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { CENTER_LINES, ICE, ICE_OPACITY, PRIMARY } from "./palette.ts";
+import { ROAD_MARKING, PRIMARY } from "./palette.ts";
+import { createIceMaterial, markIceEnds } from "./iceTexture.ts";
 import { addLampPools } from "./lampPools.ts";
 import { reflectionsOnly } from "./asphalt.ts";
 import { type Span, type Track, type TrackPoint } from "./track.ts";
@@ -164,7 +165,7 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
     ]),
     paint,
   );
-  // A thin solid line (CENTER_LINES) along the inner edge of each kerb, on the kerb itself (over its colour, whatever it is), so the
+  // A thin solid line (ROAD_MARKING) along the inner edge of each kerb, on the kerb itself (over its colour, whatever it is), so the
   // blocks laid across the lane up to the kerbs (turbo pads, ramps) never cover it.
   const edgeLines = new THREE.Mesh(
     gridSweep(track, [{ s0: 0, s1: track.roadEnd }], (s) => {
@@ -180,9 +181,9 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
         ],
       ];
     }, { uv: true }),
-    createRoadPaint({ color: CENTER_LINES, roughness: 0.6, ...FLUSH }),
+    createRoadPaint({ color: ROAD_MARKING, roughness: 0.6, ...FLUSH }),
   );
-  // The centre dashes, painted on the road: 8 m in every 16, CENTER_LINES, red where the engine is off.
+  // The centre dashes, painted on the road: 8 m in every 16, ROAD_MARKING, red where the engine is off.
   // They stop short of every block with markings of its own: turbo pads, start and finish lines, No-Grip and Engine-Off lines.
   const dashLane = () => [
     [
@@ -192,7 +193,7 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
   ];
   const [white, red] = dashSpans(track);
   const dashes = [
-    [white, CENTER_LINES],
+    [white, ROAD_MARKING],
     [red, RED],
   ].map(([spans, color]) => new THREE.Mesh(gridSweep(track, spans as Span[], dashLane, { clamp: true, uv: true }), createRoadPaint({ color: color as number, roughness: 0.82, ...FLUSH })));
   group.add(asphalt, kerbs, edgeLines, ...dashes, createBorders(track, envMap), createEndWalls(track, envMap), createStructures(track));
@@ -202,14 +203,14 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
     const W = track.half(s);
     return Array.from({ length: cells + 1 }, (_, i) => [-W + 1.5 + ((2 * W - 3) * i) / cells, 0]);
   };
-  // Start and finish lines painted across the lane, in the centre lines' colour.
+  // Start and finish lines painted across the lane, in the road marking colour.
   const lines = new THREE.Mesh(
     sweep(
       track,
       track.startS + 6,
       track.startS + 8,
       (s) => lane(s, 1),
-      () => CENTER_LINES,
+      () => ROAD_MARKING,
     ),
     createRoadPaint({ vertexColors: true, roughness: 0.7, ...FLUSH }, false),
   );
@@ -221,7 +222,7 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
       track.finishS,
       track.finishS + 2,
       (s) => lane(s, 1),
-      () => CENTER_LINES,
+      () => ROAD_MARKING,
     ),
     lines.material,
   );
@@ -341,21 +342,16 @@ export function createTrackMeshes(track: Track, envMap: THREE.Texture) {
   group.add(createTurboPads(track, envMap));
 
   if (track.noGrip.length) {
-    // No-Grip: a glossy sheet from kerb to kerb, the default colour at 15% over the road (palette.ts ICE), lit as the road is.
+    // No-Grip: solid light teal ice from kerb to kerb, frosted and scratched like a rink (iceTexture.ts), lit as the road is.
     const sheet = (s: number) => lane(s, 1);
-    const iceMaterial = new THREE.MeshStandardMaterial({ color: ICE, transparent: true, opacity: ICE_OPACITY, depthWrite: false, roughness: 0.12, metalness: 0, ...FLUSH });
-    iceMaterial.onBeforeCompile = (shader) => {
-      reflectionsOnly(shader);
-      addLampPools(shader);
-    };
-    iceMaterial.customProgramCacheKey = () => "speedmania-ice";
+    const iceMaterial = createIceMaterial(envMap, FLUSH);
     const ice = new THREE.Mesh(
-      sweepAll(
+      markIceEnds(sweepAll(
         track,
         track.noGrip,
         sheet,
         () => 0xffffff,
-      ),
+      ), track.noGrip),
       iceMaterial,
     );
     ice.receiveShadow = true;

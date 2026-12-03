@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ROAD_MARKING } from "./palette.ts";
 import { CAR_WHEELS } from "./carShape.ts";
 import { buildBody } from "./carBody.ts";
 import { buildSuspension } from "./carHubs.ts";
@@ -227,9 +228,9 @@ export function createCarMaterials(paint: string, accent: string, envMap: THREE.
 /** The speed display's texture in pixels, room for the three digits and their glow; the body shows it at 0.003125 m a pixel. */
 export const SPEED_PANEL = [160, 68];
 
-/** One see-through material for the personal-best ghost. */
+/** One see-through material for the personal-best ghost: the road marking colour at 20% (palette.ts). */
 export function createGhostMaterials(): CarMaterials {
-  const ghost = new THREE.MeshBasicMaterial({ color: 0xbffbe6, transparent: true, opacity: 0.22, depthWrite: false });
+  const ghost = new THREE.MeshBasicMaterial({ color: ROAD_MARKING, transparent: true, opacity: 0.2, depthWrite: false });
   const wheel = { rubber: ghost, rim: ghost, lip: ghost, glow: ghost };
   return { paint: ghost, trim: ghost, accent: ghost, wheel, alloy: ghost, dark: ghost, glass: ghost, helmet: ghost };
 }

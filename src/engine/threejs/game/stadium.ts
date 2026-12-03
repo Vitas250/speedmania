@@ -7,8 +7,9 @@ import { MOTES, createMotes } from "./menuMotes.ts";
 import { createUiCover } from "./uiCover.ts";
 
 /**
- * The menu stadium: the two glowing arena rings, the floodlight pairs above the main ring, each bar with
- * its own twinkling star flare (menuLights.ts), and the green particles by the horizon (menuMotes.ts). It is laid out from the menu camera's own view, so its rings always cross the whole
+ * The menu stadium: now only the green particles by the horizon (menuMotes.ts). The two glowing arena rings and the
+ * floodlight pairs above the main ring (each bar with its own twinkling star flare, menuLights.ts) are still laid out,
+ * as the particles follow their path, but are no longer drawn. It is laid out from the menu camera's own view, so its rings always cross the whole
  * screen and leave it at both edges, at set heights, on any window size. Everything stands at one depth
  * in the scene, so the glossy floor mirrors it as before.
  *
@@ -220,7 +221,8 @@ export function createStadium(canvas: HTMLCanvasElement) {
   const main = new THREE.Mesh(ribbon(), ringMaterial),
     second = new THREE.Mesh(ribbon(), ringMaterial);
   for (const mesh of [main, second]) mesh.frustumCulled = false;
-  group.add(main, second);
+  // The rings, floodlight bars and their flares are not drawn (taken out of the menus): their path is still worked out,
+  // as the particles drift along under it.
 
   const bar = barTexture();
   // Every bar's flare and every green particle: one shared material each, drawn in one go.
@@ -235,7 +237,7 @@ export function createStadium(canvas: HTMLCanvasElement) {
   let flareSize = 0,
     clock = 0,
     shown = { aspect: 1, perHeight: 1, ring: null as Path | null };
-  group.add(flares.mesh, motes.mesh);
+  group.add(motes.mesh);
   type Lamps = { bars: THREE.Sprite[] };
   const pairs = Array.from({ length: MAX_PAIRS }, (_, i) => {
     // Each pair leans with the ring, so it has its own copy of the shared bar material; only its rotation differs.
@@ -243,7 +245,6 @@ export function createStadium(canvas: HTMLCanvasElement) {
     const bars = [0, 1].map((j) => {
       const sprite = new THREE.Sprite(material);
       sprite.name = `stadium-lamp-${i}-${j}`;
-      group.add(sprite);
       return sprite;
     });
     return { bars, mirror: null as Lamps | null };

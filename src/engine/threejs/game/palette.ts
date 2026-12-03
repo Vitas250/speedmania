@@ -19,15 +19,14 @@ export const NAVY = 0x0e2b5c;
 export const DARK_NAVY = 0x0a1f45;
 
 /** Road: the road's surface between the kerbs. */
-export const ROAD = 0xc7cad1;
+export const ROAD = 0x21242c;
 /** Road lines: the road's fine lines (its texture), drawn faintly (15%) over the road colour. */
 export const ROAD_LINES = 0x2a2c30;
-/** Centre lines: the dashes down the middle of the road, the start and finish lines, and the thin lines along the side strips. */
-export const CENTER_LINES = 0x4c5567;
+/** Road marking: the dashes down the middle of the road, the start and finish lines, and the thin lines along the side strips. */
+export const ROAD_MARKING = 0xd5d7dd;
 
-/** The No-Grip ice: the default colour at 15% over the road. */
-export const ICE = PRIMARY;
-export const ICE_OPACITY = 0.15;
+/** The No-Grip ice: light teal (the ice texture, iceTexture.ts, is painted from it). */
+export const ICE = LIGHT_TEAL;
 
 /** A colour as CSS, for canvases. */
 export const css = (color: number, alpha = 1) => `rgba(${(color >> 16) & 255},${(color >> 8) & 255},${color & 255},${alpha})`;
