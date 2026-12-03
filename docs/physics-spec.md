@@ -1,32 +1,25 @@
-# SPEEDMANIA car physics: specification for the Godot port
+# AEROBOOST car physics: specification
 
 Source of truth: `main`, physics last changed in commit `e965c08` (web version, TypeScript + Three.js +
 `@dimforge/rapier3d-deterministic-compat` 0.21.0; the game's only physics since the old one was removed). Written at
 `889de32` and kept up to date with every physics change since (leaning, wall-hit cost, no speed slide, reverse after a
 drift). The test baseline (`tools/physics-tests/baseline/`) is from `e965c08`.
 
-**Read section 16 first.** It says how the Godot game is to be built from this document: the car's *feel* rules carry
-over as they are, but the collision workarounds of the web version (analytic walls, energy clamp, substeps and the like)
-are replaced by solid collision shapes the physics engine handles itself. Sections 1-15 describe the web version as it is.
-Files described: `src/engine/threejs/game/rapier/{car,walls,colliders,scenery,mapping,drive,mode}.ts`,
+It describes the game's car physics as it is. Files described: `src/engine/threejs/game/rapier/{car,walls,colliders,scenery,mapping,drive,mode}.ts`,
 `src/engine/threejs/game/{physics,sim,track,carShape,gateShape,gearbox,skidMarks,engineModel}.ts`.
 
 ---
 
 ## 1. Purpose and how to use this document
 
-- This is the blueprint for porting the car physics to **Godot 4 + Rapier** (the appsinacup `godot-rapier-physics`
-  plugin, which replaces Godot's physics server). That plugin does **not** expose Rapier's
-  `DynamicRayCastVehicleController`, so the wheels and suspension must be rebuilt in Godot (section 6 describes exactly
-  what the web version relies on).
+- This is the reference for the game's car physics, for anyone changing it.
 - The reader is not expected to read the TypeScript. Every constant, formula and ordering rule that matters is here.
 - **Every number is tuned. Keep them.** Most were found by play-testing and headless test runs over all 15 tracks; the
-  "Pitfalls" section (13) says what breaks when they change. If a value has to change because Godot's Rapier behaves
-  differently from Rapier JS (the suspension is the likely place, see 6.6), change it to reproduce the behaviour, not the
-  number, and record why.
+  "Pitfalls" section (13) says what breaks when they change.
 - **The order of operations in a step matters** (section 7.1). Many rules read state from the previous step or from
   before Rapier's step and act after it.
-- The "Reference results" section is the **acceptance test**: the port is done when it reproduces those results.
+- The "Reference results" section is the **acceptance test** for any physics change: a change must still
+  reproduce those results, or update them on purpose.
 - Where the code is unclear or its comments disagree with it, this document says "unclear in code" or lists it in
   section 15. Nothing here is guessed; where Rapier-internal behaviour is described from Rapier's source rather than from
   the game's code, that is said.
@@ -60,17 +53,15 @@ When code comments say "g" (e.g. "downforce 0.8 g", "preloaded for 20 g"), the f
 
 ### 2.3 Axes (world and car)
 
-- World: right-handed, **y up** (Three.js). Godot is also right-handed, y up, so world coordinates map 1:1.
+- World: right-handed, **y up** (Three.js).
 - Car frame (Rapier chassis body frame): **x across (+x is the car's LEFT), y up, z forward (+z is the nose)**.
   - Check: the game's "right" vector for heading `yaw` is `(-cos yaw, 0, sin yaw)`; at yaw 0 forward is `(0,0,1)` and
     right is `(-1,0,0)`.
-  - Godot's convention "forward is -Z" is only a convention for cameras/`look_at`. Keep the car's nose on **+Z** in the
-    port, or convert every vector in this document consistently.
 - Heading `yaw`: rotation about +y; positive turns the nose toward +x (left). Steering input `steer` is −1..1, **right
   positive**; positive steer gives a negative yaw rate.
 - Euler order used to turn (pitch, yaw, roll) into a quaternion: `Euler(-pitch, yaw, -roll, "YXZ")`, i.e. the game's
   `pitch` is minus the rotation about x and `roll` is minus the rotation about z. Reading back: `yaw = euler.y`,
-  `pitch = -euler.x`, `roll = -euler.z` (YXZ). Godot's default Euler order is also YXZ.
+  `pitch = -euler.x`, `roll = -euler.z` (YXZ).
 - The game keeps `yaw` continuous (it runs past ±π): `body.yaw += atan2(sin(euler.y - body.yaw), cos(euler.y - body.yaw))`.
 - Wheel order everywhere: **0 front-left, 1 front-right, 2 rear-left, 3 rear-right** (x = +0.92 is left).
 
@@ -91,11 +82,9 @@ When code comments say "g" (e.g. "downforce 0.8 g", "preloaded for 20 g"), the f
 | `world.timestep` | `STEP`, or `STEP / pieces` while substepping (section 10.1) | restored to `STEP` after |
 | Rapier `numInternalPgsIterations` | `2` (all other integration parameters at Rapier's defaults) | see Pitfalls |
 
-What the port needs from the engine: game code that runs **before** each physics step (reading the last wheel state,
-applying impulses, setting angular velocity, the wheel update), the ability to run one step as **several shorter
-pieces** (10.1), and game code **after** the step (energy check, keepUpright, reading the pose and contacts). The web
-version steps Rapier by hand (`world.step()`). Whether the Godot Rapier plugin allows stepping a space manually is not
-known from this code; if it does not, the substep rule must be emulated another way and the acceptance test rerun.
+Each step runs game code **before** the physics step (reading the last wheel state, applying impulses, setting angular
+velocity, the wheel update), can run as **several shorter pieces** (10.1), and runs game code **after** the step (energy
+check, keepUpright, reading the pose and contacts). The game steps Rapier by hand (`world.step()`).
 
 Stepping loop (`rapier/drive.ts`): a clock accumulates real frame time; steps run while `steps * STEP <= clock`, so the
 steps run just ahead of the clock (the first step runs at clock 0). Inputs are sampled once per rendered frame and held
@@ -108,17 +97,13 @@ non-free and a free pose there is no blend (t = 1).
 - The web version uses the **deterministic** Rapier build (`@dimforge/rapier3d-deterministic-compat` 0.21.0).
 - Fixed 60 Hz stepping, no frame-time-dependent physics; all per-step rules use `STEP` (never the frame `dt`) except the
   keyboard steering ramp (section 11.3), which is applied per rendered frame to the input.
-- Fact to know for the port: in the current code, **ghosts are pose recordings**, not input replays (`ghost.ts`: a pose
+- In the current code, **ghosts are pose recordings**, not input replays (`ghost.ts`: a pose
   of x, y, z, yaw, pitch, roll every 0.05 s, rounded to 1 mm / 0.001 rad). So ghost playback does not depend on
   deterministic stepping today. Determinism is still required for: the reference results being reproducible run to run,
-  a future bot, and any future input-replay or server validation. The port should use a deterministic build of the
-  Godot Rapier plugin (if the plugin offers one) and a fixed physics tick, and must not mix frame `delta` into physics.
+  a future bot, and any future input-replay or server validation.
 - Note: the game code itself uses JavaScript `Math.sin/cos/exp/atan2/sqrt`; those are not guaranteed bit-identical across
   platforms either, so the existing determinism is "same build, same machine" in practice. Unclear in code whether
   cross-platform determinism was ever verified.
-- **Decided for the Godot game: cross-platform determinism is required.** Records will later be verified by replaying the
-  player's inputs on a server (a different machine and OS from the player's), so a replay must give bit-identical results
-  everywhere. See 16.2.
 
 ---
 
@@ -267,8 +252,7 @@ Rapier groups: `(member << 16) | meets`; two shapes collide if each one's member
 
 Effective values (Rapier: the higher-priority combine rule wins, Max > Multiply > Min > Average; both use Average by
 default): outline against road = `min(0.2, 0.9) = 0.2`; floor = `0`; tyres = `0.2`; restitution against the world
-`average(0.05, 0) = 0.025`. **The port must reproduce these effective values**, whatever Godot's material combine
-options are.
+`average(0.05, 0) = 0.025`.
 
 Consequences: no car meets another car (BODY never meets BODY; the other players' cars and ghosts are only drawn). The
 tyre solids meet the road, underside, grass **and scenery** (scenery is in the ROAD group), but not wall faces. The
@@ -281,9 +265,8 @@ line, 5.3).
 - `ACROSS = 16` pieces across the width (pieces about a metre across, see Pitfalls).
 - Rows along the road at the road's own rows (`roadRows.ts`): `DS` (1 m) apart through every turn, twist, climb, ramp and
   loop, and up to 4 m apart only on dead straight level road (and never across a pad/patch/zone edge).
-- Built with Rapier's `TriMeshFlags.FIX_INTERNAL_EDGES` (all three meshes are "smooth"). In Godot: use the plugin's
-  equivalent internal-edge fix for trimeshes if available; if not, the EDGE rounding and SUBSTEP rules (5.4, 10.1) are
-  what protects against seam stalls.
+- Built with Rapier's `TriMeshFlags.FIX_INTERNAL_EDGES` (all three meshes are "smooth"). With it, the EDGE rounding and SUBSTEP rules (5.4, 10.1)
+  protect against seam stalls.
 
 ### 4.3 Side wall faces trimesh (`FACE_ROWS`)
 
@@ -499,7 +482,7 @@ scenery, or the car itself.
 ### 6.3 Rapier `DynamicRayCastVehicleController` behaviour the game relies on
 
 The following is how Rapier's controller works (from Rapier's source, a port of Bullet's `btRaycastVehicle`; verify
-details against the Rapier version used). The port must reimplement it. Per call `updateVehicle(dt)`:
+details against the Rapier version used). Per call `updateVehicle(dt)`:
 
 1. **Wheel transforms**: hard point `HP = chassisXform * connection`; `dir = R * (0,-1,0)`; the axle is the chassis axle
    `R * (-1,0,0)` turned by the wheel's steering angle about the wheel's up (`-dir`): positive steering turns the wheel
@@ -539,7 +522,7 @@ details against the Rapier version used). The port must reimplement it. Per call
 
 Important: `updateVehicle` is called by the game **once per step, before `world.step()`**. It applies its impulses
 directly to the chassis velocity. At the start of the next step the game reads the controller's state, which therefore
-describes the pose before the last Rapier step (one step stale). The port must keep this exact timing.
+describes the pose before the last Rapier step (one step stale). The game relies on this exact timing.
 
 Setters the game uses per step: `setWheelSteering(i, angle)`, `setWheelFrictionSlip(i, value)`,
 `setWheelSuspensionRestLength(i, value)`, `setWheelMaxSuspensionTravel(i, value)`.
@@ -1439,7 +1422,7 @@ toward black). Same black on grass.
 
 ## 13. Pitfalls found during tuning
 
-Each line: the rule or constant, and the bug it prevents. Keep these when porting.
+Each line: the rule or constant, and the bug it prevents. Keep these when changing the physics.
 
 **Rapier contacts and meshes**
 
@@ -1523,7 +1506,7 @@ Each line: the rule or constant, and the bug it prevents. Keep these when portin
     half over a kerb) was driven up into the air.
 41. Engine drive on the car's whole speed: sliding crooked must not gain drive.
 42. Shared scratch quaternion: `motionEnergy` uses its own scratch quaternion; sharing the module's `quat` clobbered a
-    value still in use elsewhere in the step. In the port, never share mutable temporaries between functions of one step.
+    value still in use elsewhere in the step. Never share mutable temporaries between functions of one step.
 
 **Steering, drift, air**
 
@@ -1552,7 +1535,7 @@ Each line: the rule or constant, and the bug it prevents. Keep these when portin
 ## 14. Reference results
 
 The acceptance test. The scripts are in `tools/physics-tests/` (see its README); their full output for commit `e965c08`
-is in `tools/physics-tests/baseline/`, which is the authority if it and this summary ever differ. A port reproduces the car when its own versions of these tests give these
+is in `tools/physics-tests/baseline/`, which is the authority if it and this summary ever differ. A physics change is safe when these tests still give these
 numbers, or better, and the laps come within a few tenths of a second. Flagged runs are not all bugs: each script flags
 anything worth a look, and the counts below are the accepted level.
 
@@ -1645,13 +1628,12 @@ No `TODO`/`FIXME` comments exist in the physics code. Open items from the commit
 - Reported in play (2026-11-30): a car starting against a barrier in a corner and turning on the spot can push a tyre or
   its body into the barrier, and some fast hits still look wrong. Cause: the side walls are not solids for Rapier but the
   analytic point pushes of section 9, which test a fixed set of points (the parts between them are not tested) and ease
-  a deep overlap out by at most `CORRECT` = 0.1 m a step. Not fixed in the web version; the Godot game builds the walls as
-  solids instead (section 16).
+  a deep overlap out by at most `CORRECT` = 0.1 m a step. Not fixed yet; building the walls as
+  solids would fix it.
 - Undecided: lengthen the wall-ride twist from 110 m to 220 m. At 480 km/h the 110 m twist throws the car up toward the
   wall ride's top edge at about 5 g (real physics of that shape); 220 m rides clean in tests but changes the look.
 - Wheels are fixed to the body in the drawn car; the tyre solids are cut while upright for that reason (5.5). Moving the
-  drawn wheels and the tyre solids with the springs would let the tyres be full shapes all the time (suggested for the
-  Godot port).
+  drawn wheels and the tyre solids with the springs would let the tyres be full shapes all the time.
 
 Inconsistencies found while writing this spec (decide which is intended):
 
@@ -1680,123 +1662,3 @@ Inconsistencies found while writing this spec (decide which is intended):
 10. `CarWorld` has a doubled doc comment (the world's and the tyre's), and the `shell` field's doc says "The car's
     body, and its turning inertia" (the inertia is a separate field). Cosmetic.
 11. `DRIFT`'s comment does not mention `inLine` (0.035), which holds the nose while fading out (7.14).
-
----
-
-## 16. Building it in Godot (AEROBOOST): the engine handles collisions, the car keeps its feel
-
-Decided with the game's owner on 2026-11-30. This section overrides sections 1-15 wherever they say how *collisions* are
-done; it does not change how the car *drives*.
-
-### 16.1 The rule
-
-- **The car's feel carries over unchanged**: every rule and number that makes the car drive the way it does (the list in
-  16.3, "Feel"). These are the game's design, not workarounds.
-- **Collisions are the physics engine's job.** The web version had to work around Rapier's thin triangle-mesh walls (the
-  car caught on the seams between triangles and was flung), so it took the side walls and their tops away from Rapier and
-  pushed the car off them with its own code, then added more rules to cover what that missed. Those are patches (16.3,
-  "Patch"). In Godot, every wall, barrier top, end wall and scenery piece is a **solid with real volume**, the car collides
-  with its **full shape**, and the patches start out **absent**.
-- **A patch comes back only if a test proves it is needed**, and then it is written down here with the exact failure it
-  fixes and the test that shows it. "Fewer rules" is the goal; "no rules at all" is not a promise.
-- **Collisions must behave realistically**: a wall always stops the car, at any speed and angle, including a car turning
-  on the spot against it; a hit gives back a little speed (a real barrier is not a trampoline); sliding along a wall loses
-  speed by friction; a car hit hard enough may spin, lift or roll as a real car would. The *feel* of a wall hit (how much
-  speed it costs) is tuned to the web numbers (16.5) with the engine's friction and bounce and the wall-hit cost rule
-  (`HIT`, 9.2b), never with point pushes.
-
-### 16.2 Engine and determinism
-
-- **Rapier**, through the Godot Rapier add-on (appsinacup `godot-rapier-physics`), with its **cross-platform deterministic**
-  build. Not Godot's Jolt: Godot's Jolt build is not cross-platform deterministic, and records are to be verified later by
-  replaying the player's inputs on a server (2.6). Not Godot's `VehicleBody3D` (it cannot do the wheel model below).
-- No car-to-car collisions, ever. Each player's car is simulated on its own machine; the server only replays a submitted
-  record afterwards. So nothing needs to run in lock-step during a race.
-- Fixed 60 Hz physics tick (`STEP`), the only clock the car uses. Nothing frame-rate-dependent may reach the car. In the web
-  version the keyboard steering ramp (11.3) runs per rendered frame: in Godot it runs per physics step, so a replay of
-  the inputs reproduces it.
-- **Record inputs from the first release**: per step, the throttle, brake, steer (after the ramp) and any other control
-  (respawn; boost when it exists), next to the pose ghost (2.6). Records set before input recording exists can never be
-  verified.
-- The car's own per-step maths must be deterministic across platforms too, not just Rapier: avoid platform maths
-  libraries whose `sin`/`cos`/`exp`/`atan2` can differ between systems. The safest place for the car's step is next to
-  Rapier in the same deterministic layer (Rust), with the rest of the game in GDScript. Decide in the prototype; verify
-  by running the same input recording on macOS, Windows and Linux and comparing the final pose bit for bit.
-- Wheels: the add-on does not expose Rapier's ray-cast vehicle controller, so the wheels and suspension are rebuilt to
-  behave as section 6 describes (6.6 warns about the suspension force calibration).
-
-### 16.3 Every rule: keep (feel), drop (patch), or re-check
-
-**Feel: keep as written, same numbers.**
-
-| Section | Rule |
-|---|---|
-| 2 | Units, axes, `STEP` 1/60 s, `GRAVITY` 32 m/s² |
-| 3 | The track model, `s`/`lat`/`above`, `onRoad`, special sections |
-| 5.1-5.3 | Mass, inertia, centre of mass, the car's outline shape |
-| 6 | Wheels and suspension behaviour (rebuilt, see 16.2) |
-| 7.1-7.17 | The driving model in its step order: gearbox, engine, brakes and ABS, air drag, downforce, grip budget, turbo pads, side grip and friction slip, drift scrub, the drift state machine (with the forward-only fade hold), front wheel angle, the turn about the car's up, surfaces (asphalt 1, grass 0.55, No-Grip 0.15), ice |
-| 8.1-8.5 | Airborne vs touching, landing, planted (HOLD), anti-roll and anti-pitch |
-| 8.6 | keepUpright (the arcade "the car stays on its wheels" help; feel, but re-check it is not hiding collision problems) |
-| 8.7 | `LEANING`: grip, steering, anti-roll and keepUpright fade out as the car leans past 20-45° |
-| 9.2b | `HIT`: what touching a wall costs (`cost 0.25`, `from 1`, `scrape 0.2`), applied at the centre of mass from the engine's contact with the wall instead of from `pushOffWalls` |
-| 9.3 | driveOnTop: a car standing on its tyres on a barrier top can drive off it (re-check: with solid tops the tyres may stand on them directly) |
-| 11 | Race logic: checkpoints and finish from either side in any order as the car's leading end reaches the arch middle, pedals, steering ramp (per physics step now), step report, respawn |
-| 12 | Skid marks |
-
-**Patch: do not build at first; bring back only if a test fails without it (16.1).**
-
-| Section | Web workaround | Godot instead |
-|---|---|---|
-| 4.3 | Side wall faces as thin triangle meshes, caps left out | Each barrier as **solid convex pieces** (one box or convex hull per stretch, the face, the cap and the outer side together, slightly overlapping their neighbours, a few metres long on curves), matching the drawn barrier |
-| 9 intro, 9.1 | `pushOffWalls`: point pushes on a fixed list of points down the car's sides, `ROUNDS`, `CORRECT` 0.1 m/step ease-out, push only turns the car about its up | The engine's contact between the car's full shape and the solid walls. `BOUNCE` 0.12 and `DRAG` 0.3 become the wall material's **restitution** and **friction**, tuned until the wall tests match (16.5) |
-| 9.2 | Analytic wall tops: probe points over the car's hull, tyres and floor, `TOP` reach/firm | The solid barrier's top face |
-| 9.4 | Analytic code skipping past the end walls | Nothing needed (end walls are solids already) |
-| 10.1 | `SUBSTEP`: up to 8 shorter steps while the body slides (seam stalls on trimesh) | Rapier's continuous collision detection on the car, solver iterations, and smooth road geometry. Re-check with `land12` and `landall2` |
-| 10.2 | `keepEnergy`: clamp energy a collision adds (Rapier pushing a wedged car out at tens of m/s) | Try without. If the engine ever adds energy, prefer fixing the geometry; keep the clamp only as a last-resort guard, documented |
-| 5.4 | Floor as a rounded box (`EDGE` 0.02) so it slides over trimesh seams | Re-test with a plain box; the road stays a mesh (loops, banks), so this one may stay |
-| 5.5 | Tyre solids cut while upright, because the drawn wheels do not move with the springs | Move the drawn wheels and the tyre solids with the suspension, so the tyres are full shapes all the time (open item, 15) |
-
-**Engine settings, not rules.**
-
-| Section | Note |
-|---|---|
-| 4.1 | Collision groups as listed |
-| 4.2 | The road surface stays a triangle mesh (it cannot be convex: loops, banks, wall rides); use the add-on's internal-edge smoothing (the equivalent of `FIX_INTERNAL_EDGES`) |
-| 4.4-4.6 | Deck underside, scenery solids and grass as described (they are solids already) |
-
-### 16.4 Collision geometry
-
-- Every solid the car can touch is a **closed volume**: boxes, convex hulls, capsules. Thin single-sided surfaces only for
-  the drivable road (the wheels' rays and the car's floor meet it), never for walls.
-- Barriers follow the road's rows (`roadRows`) so solid and drawn barrier match; pieces overlap a little so there is no gap
-  or step between them. If seams between pieces ever catch a sliding car, merge longer straight runs into one piece.
-- The car: its outline hull (5.3), floor (5.4) and four full tyre solids (5.5, moving with the suspension); continuous
-  collision detection on.
-- Loops and wall rides: their road is drivable mesh; their side barriers and deck undersides are solids like any other.
-
-### 16.5 Tests: what "done" means
-
-The web tests are the reference (section 14). In Godot each is rewritten against the same tracks and the same numbers:
-
-- **Feel tests must match** the web numbers: `laps` (within a few tenths), `turnrate`, `wallcost`, `scrape`, `drifthug`,
-  `revdrift`, `tiltsteer`, `wrstart`, `online`, the checkpoint and finish rules.
-- **Collision tests must be at least as good**, judged by realism, not by copying patch behaviour: `wallhit`, `curvehit`,
-  `presshit`, `gap` (nothing visibly inside a wall), `ends`, `outside`, `loopalong`, `loopout`, `gatehit`, `rampside`
-  (no invisible walls), `landall2`, `land12`, `roam`, `tyrecap`, `capland`, `straddle`, `grassroll`, `rampedge`.
-- **New tests** for what the web version gets wrong:
-  - **Turn on the spot against a barrier**: start touching a wall (side, nose, tail, in a corner of a curve), full lock
-    both ways, with gas, brake and reverse, on every track's straights and tightest curves. Nothing of the car may end
-    up inside the barrier (body or tyres, measured on the solid shapes), at any step.
-  - **High-speed hits**: head-on and 5-60° into barriers, end walls, arch feet, pillars and masts at 100, 300 and 480 km/h:
-    never through, never launched into the air by the contact alone, speed loss in line with `wallcost`.
-  - **Determinism**: one recorded input run per track replayed on macOS, Windows and Linux: identical final pose.
-- First target: **track 15 ("Final Gauntlet")**, the first track built in Godot; it has every element (loop, banked turns,
-  chicane, two No-Grip patches, Red Turbo into a tunnel and wall ride, Engine-Off with a jump, narrow bridge with a pier
-  drop, last big jump).
-
-### 16.6 Added in Godot only
-
-**Boost** is a new feature of the Godot game, not of the web version. It is designed and tuned after track 15 passes the
-tests above, so the port is checked against an unchanged car first. Its rules, numbers and tests are added to this
-document when they are decided.

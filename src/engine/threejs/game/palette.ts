@@ -1,5 +1,5 @@
 /**
- * The game's design colours (also listed in docs/design-palette.md, for the Godot version). Change one here and everything
+ * The game's design colours (also listed in docs/design-palette.md). Change one here and everything
  * built from it follows.
  */
 
